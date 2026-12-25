@@ -39,44 +39,47 @@
   function Filters({ st }) {
     const hm = st.ui.hiddenModules, ht = st.ui.hiddenTypes;
     const toggle = (kind, list, v) => A.setHidden(kind, list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-    return html`<div className="filters" role="group" aria-label="Calendar filters">
-      ${st.modules.filter((m) => m.include !== false).map((m) => html`<button key=${m.id} type="button" className="chip m" style=${{ '--h': m.hue }} aria-pressed=${!hm.includes(m.id)} onClick=${() => toggle('hiddenModules', hm, m.id)}><span className="pip"></span><span className="mono">${m.code}</span></button>`)}
+    return html`<div className="filters" role="group" aria-label="Show or hide">
+      ${st.modules.filter((m) => m.include !== false).map((m) => html`<button key=${m.id} type="button" className="key-btn m" style=${{ '--h': m.hue }} aria-pressed=${!hm.includes(m.id)} onClick=${() => toggle('hiddenModules', hm, m.id)}><span className="sw"></span>${m.code}</button>`)}
       <span className="filter-sep" aria-hidden="true"></span>
-      ${[['class', 'Classes'], ['study', 'Study'], ['personal', 'Personal'], ['flex', 'Flex time']].map(([k, l]) => html`<button key=${k} type="button" className="chip" aria-pressed=${!ht.includes(k)} onClick=${() => toggle('hiddenTypes', ht, k)}>${l}</button>`)}
+      ${[['class', 'Classes'], ['study', 'Study'], ['personal', 'Personal'], ['flex', 'Flex time']].map(([k, l]) => html`<button key=${k} type="button" className="key-btn" aria-pressed=${!ht.includes(k)} onClick=${() => toggle('hiddenTypes', ht, k)}><span className=${'sw ' + k}></span>${l}</button>`)}
     </div>`;
   }
 
   function EventBlock({ it, st, H0, onPointerDown, dragging }) {
     const top = ((T.minOfDay(it.start) - H0 * 60) / 60) * HOUR_H;
     const mins = (it.end - it.start) / T.MIN;
-    const height = Math.max(18, (mins / 60) * HOUR_H - 2);
+    const height = Math.max(20, (mins / 60) * HOUR_H - 2);
     const style = { top: top + 'px', height: height + 'px' };
     if (it.lanes > 1) { style.left = `calc(${(it.lane / it.lanes) * 100}% + 2px)`; style.width = `calc(${100 / it.lanes}% - 4px)`; style.right = 'auto'; }
-    const compact = mins < 60;
+    const compact = mins < 50;
+    const tall = mins >= 90;
     if (it.kind === 'buffer') {
       return html`<div className="ev ev-buffer compact" style=${{ ...style, cursor: 'default' }} title="Flex time: kept free for catch-up or things that come up">
-        <span className="ev-title"><${Icon} name="CircleDashed" size=${11} /><span>Flex time</span></span></div>`;
+        <span className="ev-title"><span>Flex time</span></span></div>`;
     }
     if (it.kind === 'fixed') {
       const o = it.data;
       const m = o.moduleId ? TS.sel.module(st, o.moduleId) : null;
       const label = o.source === 'class' ? m.code + ' ' + TS.model.KIND_LABEL[o.kind] : o.title;
-      return html`<button type="button" className=${cx('ev', o.source === 'class' ? 'm ev-class' : o.source === 'block' ? 'ev-block' : 'ev-personal', o.cancelled && 'ev-cancelled', compact && 'compact')} style=${{ ...style, '--h': m ? m.hue : null }}
-        onClick=${() => TS.openOverlay('occurrence', { occKey: o.key, from: T.dayStart(o.start) })} aria-label=${label + ' ' + T.fmtRange(o.start, o.end) + (o.room ? ' · ' + o.room : '') + (o.cancelled ? ', cancelled' : '')}>
-        <span className="ev-title"><${Icon} name=${TS.kindIcon(o)} size=${11} /><span>${label}</span>${o.moved && html`<${Icon} name="RefreshCw" size=${10} />`}</span>${' '}
-        <span className="ev-meta">${T.fmtRange(o.start, o.end)}${!compact && o.room ? ' · ' + o.room : ''}</span>
+      const sub = o.cancelled ? 'Cancelled' : (o.moved ? 'Moved to ' : '') + T.hm(o.start) + (o.room ? ' · ' + o.room : '');
+      return html`<button type="button" className=${cx('ev', o.source === 'class' ? 'm ev-class' : o.source === 'block' ? 'ev-block' : 'ev-personal', o.cancelled && 'ev-cancelled', compact && 'compact', tall && 'tall')} style=${{ ...style, '--h': m ? m.hue : null }}
+        onClick=${() => TS.openOverlay('occurrence', { occKey: o.key, from: T.dayStart(o.start) })} aria-label=${label + ' ' + sub + ', ' + T.fmtRange(o.start, o.end)}>
+        <span className="ev-title"><span>${label}</span></span>${' '}
+        ${!compact && html`<span className="ev-meta">${sub}</span>`}
       </button>`;
     }
     const s = it.data;
     const m = TS.sel.module(st, s.moduleId);
     const warn = TS.engine.sessionWarnings(st, s);
+    const sub = T.hm(s.start) + (m ? ' · ' + m.code : '');
     const draggable = s.status === 'planned' && s.start > Date.now();
-    return html`<button type="button" className=${cx('ev m ev-study', draggable && 'draggable', s.status === 'done' && 'ev-done', s.status === 'missed' && 'ev-missed', compact && 'compact', dragging && 'dragging')}
+    return html`<button type="button" className=${cx('ev m ev-study', draggable && 'draggable', s.status === 'done' && 'ev-done', s.status === 'missed' && 'ev-missed', compact && 'compact', tall && 'tall', dragging && 'dragging')}
       style=${{ ...style, '--h': m ? m.hue : 260 }} onPointerDown=${draggable ? (e) => onPointerDown(e, s, top) : null}
       onClick=${(e) => { if (e.detail === 0 || !draggable) TS.openOverlay('session', { id: s.id }); }}
-      aria-label=${s.title + ' ' + (compact ? T.fmtDur(mins) + ', ' : '') + T.fmtRange(s.start, s.end) + (m ? ' · ' + m.code : '') + (s.status !== 'planned' ? ', ' + s.status : '') + (warn.length ? ', ' + warn[0] : '')}>
-      <span className="ev-title">${s.status === 'done' ? html`<${Icon} name="Check" size=${11} />` : s.pinned ? html`<${Icon} name="Pin" size=${11} />` : html`<span className="pip" style=${{ width: '7px', height: '7px' }}></span>`}<span>${s.title}</span>${warn.length > 0 && html`<${Icon} name="TriangleAlert" size=${11} className="flag-ic" />`}</span>${' '}
-      <span className="ev-meta">${compact ? T.fmtDur(mins) : T.fmtRange(s.start, s.end) + ' · ' + (m ? m.code : '')}</span>
+      aria-label=${s.title + ' ' + sub + ', ' + T.fmtRange(s.start, s.end) + (s.status !== 'planned' ? ', ' + s.status : '') + (warn.length ? ', ' + warn[0] : '')}>
+      <span className="ev-title">${s.status === 'done' ? html`<${Icon} name="Check" size=${11} />` : s.pinned ? html`<${Icon} name="Pin" size=${11} />` : null}<span>${s.title}</span>${warn.length > 0 && html`<${Icon} name="TriangleAlert" size=${11} className="flag-ic" />`}</span>${' '}
+      ${!compact && html`<span className="ev-meta">${sub}</span>`}
     </button>`;
   }
 
@@ -175,31 +178,28 @@
     const step = (n) => { if (view === 'day' && !narrow) { const ni = dayIdx + n; if (ni < 0) { setWs(T.addDays(ws, -7)); setDayIdx(6); } else if (ni > 6) { setWs(T.addDays(ws, 7)); setDayIdx(0); } else setDayIdx(ni); } else setWs(T.addDays(ws, 7 * n)); };
     const studyPlanned = (d) => TS.sum(st.sessions.filter((s) => T.sameDay(s.start, d)), (s) => (s.end - s.start) / T.MIN);
 
-    return html`<div className="page">
+    return html`<div className=${cx('page', !narrow && 'page-wide')}>
       <header className="page-head">
-        <div><h1 className="h1">${rangeLabel(days[0], days.length)}</h1><p className="page-sub">${st.semester ? st.semester.label + (TS.model.isBreakWeek(st.semester, ws) ? ', reading week' : ws < st.semester.week1Start ? ', before teaching starts' : tw >= 1 && tw <= st.semester.teachingWeeks ? ', teaching week ' + tw : tw > st.semester.teachingWeeks ? ', after teaching weeks' : '') : ''}</p></div>
+        <div className="cal-title"><div><h1 className="h1">${rangeLabel(days[0], days.length)}</h1><p className="page-sub">${st.semester ? st.semester.label + (TS.model.isBreakWeek(st.semester, ws) ? ', reading week' : ws < st.semester.week1Start ? ', before teaching starts' : tw >= 1 && tw <= st.semester.teachingWeeks ? ', teaching week ' + tw : tw > st.semester.teachingWeeks ? ', after teaching weeks' : '') : ''}</p></div>
+          <div className="cal-nav">
+            <button className="btn btn-ghost btn-icon btn-sm" aria-label="Previous" onClick=${() => step(-1)}><${Icon} name="ChevronLeft" size=${18} /></button>
+            <button className="btn btn-secondary btn-sm" onClick=${() => { setWs(T.weekStart(now)); setDayIdx(T.weekday(now)); }}>Today</button>
+            <button className="btn btn-ghost btn-icon btn-sm" aria-label="Next" onClick=${() => step(1)}><${Icon} name="ChevronRight" size=${18} /></button>
+          </div></div>
         <div className="page-actions">${TS.pageActions()}</div>
       </header>
       <${TS.ProposalBanner} />
       <div className="cal-toolbar">
-        <div className="row" style=${{ gap: '4px' }}>
-          <button className="btn btn-secondary btn-icon btn-sm" aria-label="Previous" onClick=${() => step(-1)}><${Icon} name="ChevronLeft" /></button>
-          <button className="btn btn-secondary btn-sm" onClick=${() => { setWs(T.weekStart(now)); setDayIdx(T.weekday(now)); }}>Today</button>
-          <button className="btn btn-secondary btn-icon btn-sm" aria-label="Next" onClick=${() => step(1)}><${Icon} name="ChevronRight" /></button>
-        </div>
+        <${Filters} st=${st} />
         ${!narrow && html`<${TS.Seg} label="View" value=${view} onChange=${setView} options=${[{ value: 'week', label: 'Week' }, { value: 'day', label: 'Day' }]} />`}
-        <div className="cal-legend" style=${{ marginLeft: 'auto' }}>
-          <span><span className="sw fixed"></span>Fixed</span><span><span className="sw study"></span>${narrow ? 'Study' : 'Study (drag to move)'}</span><span><span className="sw personal"></span>Personal</span><span><span className="sw buffer"></span>Flex</span>
-        </div>
       </div>
-      <${Filters} st=${st} />
       ${beyond && html`<div className="notice" style=${{ marginBottom: '14px' }}><${Icon} name="CalendarClock" /><div>Study sessions are planned two weeks ahead, so this week shows fixed classes and commitments only. Sessions appear as it gets closer.</div></div>`}
       ${before && html`<div className="notice" style=${{ marginBottom: '14px' }}><${Icon} name="History" /><div>This week is before your plan started.</div></div>`}
 
       ${narrow ? html`<div className="agenda">
         ${!showPast && days.some((d) => T.sameDay(d, now)) && T.weekday(now) > 0 && html`<button className="btn btn-ghost btn-sm" style=${{ justifySelf: 'start' }} onClick=${() => setShowPast(true)}><${Icon} name="ChevronDown" />Show earlier days this week</button>`}
         ${days.filter((d) => showPast || !days.some((x) => T.sameDay(x, now)) || d >= T.dayStart(now)).map((d) => html`<section key=${d} className="agenda-day">
-          <div className="agenda-dayhead"><span className="h3" style=${{ color: T.sameDay(d, now) ? 'var(--accent)' : null }}>${T.fmtDate(d)}${T.sameDay(d, now) ? ' · Today' : ''}</span>${studyPlanned(d) > 0 && html`<span className="xs faint mono">${T.fmtDur(studyPlanned(d))} study</span>`}</div>
+          <div className="agenda-dayhead"><h2 className="h3">${T.fmtDate(d)}${T.sameDay(d, now) ? ', today' : ''}</h2>${studyPlanned(d) > 0 && html`<span className="small faint mono">${T.fmtDur(studyPlanned(d))} study</span>`}</div>
           <${TS.Timeline} st=${st} day=${d} now=${now} />
         </section>`)}</div>`
       : html`<div className="cal" style=${{ '--cols': days.length }}>

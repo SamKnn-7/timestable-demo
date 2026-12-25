@@ -120,7 +120,7 @@
 
   function ModTag({ module, short }) {
     if (!module) return null;
-    return html`<span className="badge m" style=${{ '--h': module.hue }}><span className="pip"></span><span className="mono">${module.code}</span>${!short && html`<span style=${{ fontWeight: 500 }}>${module.name}</span>`}</span>`;
+    return html`<span className="badge m" style=${{ '--h': module.hue }}><span className="pip"></span><span>${module.code}</span>${!short && html`<span style=${{ fontWeight: 500 }}>${module.name}</span>`}</span>`;
   }
 
   function Pip({ hue, lg }) { return html`<span className=${cx('pip m', lg && 'pip-lg')} style=${{ '--h': hue }}></span>`; }
@@ -176,7 +176,7 @@
     return html`<div className="empty"><${Icon} name=${icon} size=${20} className="faint" /><div className="h3">${title}</div><div>${children}</div>${action}</div>`;
   }
 
-  function DemoFlag({ children = 'Demo data' }) { return html`<span className="demo-flag" title="Sample content for demonstration"><${Icon} name="FlaskConical" size=${12} />${children}</span>`; }
+  function DemoFlag({ children = 'Demo data' }) { return html`<span className="demo-flag" title="Sample content for demonstration">${children}</span>`; }
 
   /** Save a { filename, text } to the student's device. */
   TS.downloadText = (file, type) => {

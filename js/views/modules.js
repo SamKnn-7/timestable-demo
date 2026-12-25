@@ -119,8 +119,8 @@
       </header>
       <div className="mod-layout">
         <div className="stack" style=${{ gap: '28px' }}>
-          <section className="mod-section"><h2 className="h3">Weekly classes</h2>
-            <div className="tbl-wrap"><table className="tbl tbl-classes"><thead><tr><th>Type</th><th>Day</th><th>Time</th><th>Room</th><th>Runs</th></tr></thead>
+          <section className="mod-section is-classes"><h2 className="h3">Weekly classes</h2>
+            <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Type</th><th>Day</th><th>Time</th><th>Room</th><th>Runs</th></tr></thead>
               <tbody>${classes.map((c) => html`<tr key=${c.id} style=${{ opacity: c.include === false ? 0.5 : 1 }}><td>${TS.model.KIND_LABEL[c.kind]}</td><td>${T.DOW_LONG[c.day]}</td><td className="mono">${c.start}–${c.end}</td><td>${c.room || html`<span className="badge badge-warn">TBC</span>`}</td><td className="small muted">${TS.model.weeksLabel(c.weeks)}</td></tr>`)}</tbody></table></div>
           </section>
           <section className="mod-section"><div className="section-title"><h2 className="h3">Assessments</h2><span className="small faint">${weightKnown ? weightKnown + '% of weighting known' : 'Weighting unknown'}</span></div>

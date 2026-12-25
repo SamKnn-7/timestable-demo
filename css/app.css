@@ -956,15 +956,15 @@ main:focus { outline: none; }
   .toast .btn-secondary { order: 1; margin-left: 28px; }
   .mod-head { grid-template-columns: auto minmax(0, 1fr); }
   .mod-head .page-actions { grid-column: 1 / -1; }
-  .tbl-classes, .tbl-classes tbody, .tbl-assess, .tbl-assess tbody { display: block; }
-  .tbl-classes thead, .tbl-assess thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .tbl-wrap:has(.tbl-classes, .tbl-assess) { padding-top: 0; }
-  .tbl-classes tr, .tbl-assess tr { display: grid; gap: 4px 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
-  .tbl-classes tr:first-child, .tbl-assess tr:first-child { border-top: 0; }
-  .tbl-classes td, .tbl-assess td { display: block; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
-  .tbl-classes tr { grid-template-columns: auto auto minmax(0, 1fr); justify-content: start; }
-  .tbl-classes td:first-child { grid-column: 1 / -1; font-weight: 580; }
-  .tbl-classes td:last-child { grid-column: 1 / -1; }
+  .is-classes .tbl, .is-classes .tbl tbody, .tbl-assess, .tbl-assess tbody { display: block; }
+  .is-classes .tbl thead, .tbl-assess thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .is-classes .tbl-wrap, .tbl-wrap:has(.tbl-assess) { padding-top: 0; }
+  .is-classes .tbl tr, .tbl-assess tr { display: grid; gap: 4px 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .is-classes .tbl tr:first-child, .tbl-assess tr:first-child { border-top: 0; }
+  .is-classes .tbl td, .tbl-assess td { display: block; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .is-classes .tbl tr { grid-template-columns: auto auto minmax(0, 1fr); justify-content: start; }
+  .is-classes .tbl td:first-child { grid-column: 1 / -1; font-weight: 580; }
+  .is-classes .tbl td:last-child { grid-column: 1 / -1; }
   .tbl-assess tr { grid-template-columns: minmax(0, 1fr) auto; }
   .tbl-assess td:first-child { grid-column: 1 / -1; }
   .tbl-assess td:nth-child(3) { display: flex; align-items: center; gap: 8px; grid-column: 1; grid-row: 3; }

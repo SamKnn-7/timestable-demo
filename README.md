@@ -8,7 +8,7 @@ deadlines and personal commitments into a weekly study plan, and keeps it workin
 - **Easiest:** open `index.html` in a browser (needs internet for fonts and the React/htm/Lucide CDN scripts).
 - **Recommended:** serve the folder so the sample calendar feed can be fetched:
   `python -m http.server 5173`, then open http://localhost:5173
-- **Tests:** open `tests.html` (52 checks on the scheduling engine, dates, ICS import, analytics and the published ECE2 timetable).
+- **Tests:** open `tests.html` (58 checks on the scheduling engine, dates, ICS import, analytics and the published ECE2 timetable).
 
 To restart the demo, use **Demo → Start setup again** (top of Today/Week) or **Preferences → Delete everything**.
 
@@ -31,7 +31,7 @@ The second sample course (Computer Science, Year 2) and the calendar-file path
 
 | Area | In this demo | For production |
 | --- | --- | --- |
-| DCU Loop / timetable | The connection is simulated and asks for no credentials. **ECE2 uses DCU's published 2026/27 timetable and module specifications** (`js/data/dcu-ece2-2026.js`, copied 23 Nov 2026). Computer Science is still sample data. | A server-side adapter with the same method names (`connect`, `getEnrolments`, `getTimetable`, `getModulePage`), using DCU SSO through an approved integration. |
+| DCU Loop / timetable | The connection is simulated and asks for no credentials. **ECE2 uses DCU's published 2026/27 timetable and module specifications** (Semester 1: `js/data/dcu-ece2-2026.js`, copied 23 Nov 2026. Semester 2: `js/data/dcu-ece2-2027.js`, copied 25 Dec 2026, with most module specifications still to add). Computer Science is still sample data. | A server-side adapter with the same method names (`connect`, `getEnrolments`, `getTimetable`, `getModulePage`), using DCU SSO through an approved integration. |
 | Calendar links | Same-origin links are fetched; other sites usually block browsers (CORS), which the UI explains. | Fetch feeds on the server. |
 | PDFs / photos | Detected and declined with an explanation. | Document extraction + OCR service, results go through the same review step. |
 | Study guides | Deterministic: lab-prep checklists, revision checklists and recall prompts from content that was actually read. | An LLM service for summaries and practice questions, labelled with its sources. |

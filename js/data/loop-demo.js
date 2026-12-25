@@ -90,12 +90,14 @@
     },
   };
 
-  const ECE2 = TS.dcuEce2;
-  for (const m of ECE2.modules) MODULES[m.code] = m;
+  /* ECE2 has published data for both semesters. After the last one, the latest is replayed. */
+  const ECE2 = [TS.dcuEce2, TS.dcuEce2Sem2];
+  const ece2On = (now) => ECE2.find((e) => e.calendar === TS.dcuCalendar.semesterOn(now)) || ECE2[ECE2.length - 1];
+  for (const e of ECE2) for (const m of e.modules) MODULES[m.code] = m;
 
   /* ---- Timetables (weekly pattern; day 0 = Monday) ---- */
   const TIMETABLES = {
-    'ece-2': { official: true, modules: ECE2.modules.map((m) => m.code), classes: ECE2.classes },
+    'ece-2': { official: true, on: (now) => { const e = ece2On(now); return { official: true, modules: e.modules.map((m) => m.code), classes: e.classes, flags: e.flags }; } },
     'csc-2': {
       modules: ['CA208', 'CA216', 'CA218', 'CA225', 'CA226'],
       classes: [
@@ -133,19 +135,17 @@
 
   function semesterFor(key, now) {
     if (key === 'ece-2') {
-      // Use DCU's real calendar. Outside teaching weeks, replay week 9 so the demo still shows a normal week.
-      const tw = Math.floor(T.daysBetween(ECE2.week1, T.weekStart(now)) / 7) + 1;
-      const live = tw >= 1 && tw <= ECE2.teachingWeeks;
-      const week1Start = live ? ECE2.week1 : T.addDays(T.weekStart(now), -8 * 7);
-      const shift = T.daysBetween(ECE2.week1, week1Start);
-      return { label: 'Semester 1', week1Start, teachingWeeks: ECE2.teachingWeeks, official: true, replay: !live,
-        examWindow: { start: T.addDays(ECE2.examStart, shift), end: T.addDays(ECE2.examEnd, shift) } };
+      // Use DCU's real calendar. Once the year's last exams are over, replay week 9 so the demo still shows a normal week.
+      const { calendar, sourceLabel } = ece2On(now);
+      if (TS.dcuCalendar.semesterOn(now)) return { ...calendar, official: true, replay: false, sourceLabel };
+      return { label: calendar.label, week1Start: T.addDays(T.weekStart(now), -8 * 7), teachingWeeks: calendar.teachingWeeks, official: true, replay: true, sourceLabel };
     }
     // Sample courses: teaching week 9 of 12 always contains "now".
     return { label: 'Semester 1', week1Start: T.addDays(T.weekStart(now), -8 * 7), teachingWeeks: 12 };
   }
 
-  const dueInWeek = (sem, a) => T.at(T.addDays(sem.week1Start, (a.week - 1) * 7 + (a.day != null ? a.day : 4)), a.time || '17:00');
+  const dueInWeek = (sem, a) => T.at(T.addDays(TS.model.teachingWeekStart(sem, a.week), a.day != null ? a.day : 4), a.time || '17:00');
+  const timetableFor = (key, now) => { const t = TIMETABLES[key]; return t.on ? t.on(now) : t; };
 
   const tokens = new Map();
 
@@ -154,6 +154,8 @@
     universities: UNIVERSITIES,
     programmes: PROGRAMMES,
     hasDemoData(programmeId, year) { return Boolean(TIMETABLES[programmeId + '-' + year]); },
+    /** What the welcome screen can promise today. */
+    ece2Summary(now = Date.now()) { const e = ece2On(now); return { label: e.label, modules: e.modules.length, classes: e.classes.length }; },
     isOfficial(programmeId, year) { const t = TIMETABLES[programmeId + '-' + year]; return Boolean(t && t.official); },
 
     /** Simulated authorisation. No credentials are requested or stored. */
@@ -171,11 +173,11 @@
       return { token, account: { source: 'DCU Loop (simulated)', programmeId, year } };
     },
 
-    async getEnrolments(token) {
+    async getEnrolments(token, now = Date.now()) {
       await latency(650);
       const key = tokens.get(token);
       if (!key) throw new Error('The demo session expired. Connect again.');
-      return TIMETABLES[key].modules.map((code) => {
+      return timetableFor(key, now).modules.map((code) => {
         const m = MODULES[code];
         return { code: m.code, name: m.name, ects: m.ects, lecturer: m.lecturer, hue: m.hue };
       });
@@ -185,11 +187,11 @@
       await latency(900);
       const key = tokens.get(token);
       if (!key) throw new Error('The demo session expired. Connect again.');
-      const tt = TIMETABLES[key];
+      const tt = timetableFor(key, now);
       return {
         semester: semesterFor(key, now),
         classes: tt.classes.map((c, i) => ({ ...c, id: 'c' + (i + 1) + '-' + c.module.toLowerCase(), weeks: c.weeks || 'all', room: c.room })),
-        flags: tt.official ? [{ type: 'info', id: 'undated', message: 'EEN1018 exercises, the EEN1023 lab portfolio and EEN1091 homework count for marks, but DCU doesn\u2019t publish their dates. Add them in Tasks when they\u2019re announced.' }] : [],
+        flags: (tt.flags || []).slice(),
       };
     },
 

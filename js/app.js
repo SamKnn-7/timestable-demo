@@ -16,12 +16,12 @@
 
   function TermCard({ st }) {
     if (!st.semester) return null;
-    const { isBreak, taught, left } = TS.model.weekInfo(st.semester, Date.now());
+    const { isBreak, isBefore, taught, left, label } = TS.model.weekInfo(st.semester, Date.now());
     const n = st.semester.teachingWeeks;
-    return html`<div className="term" aria-label=${isBreak ? 'Reading week, after teaching week ' + taught + ' of ' + n : 'Teaching week ' + taught + ' of ' + n}>
-      <div className="row-between"><span className="small" style=${{ fontWeight: 600 }}>${st.semester.label}</span><span className="xs faint mono">${isBreak ? 'Reading week' : 'Week ' + Math.min(taught, n) + '/' + n}</span></div>
+    return html`<div className="term" aria-label=${isBefore ? st.semester.label + ', ' + label.replace(/^S/, 's') : isBreak ? 'Reading week, after teaching week ' + taught + ' of ' + n : 'Teaching week ' + taught + ' of ' + n}>
+      <div className="row-between"><span className="small" style=${{ fontWeight: 600 }}>${st.semester.label}</span><span className="xs faint mono">${isBreak || isBefore ? label : 'Week ' + Math.min(taught, n) + '/' + n}</span></div>
       <div className="term-weeks">${Array.from({ length: n }, (_, i) => html`<span key=${i} className=${i + 1 < taught || (isBreak && i + 1 === taught) ? 'past' : i + 1 === taught ? 'now' : ''}></span>`)}</div>
-      <span className="xs faint">${taught > n ? 'Teaching has finished' : TS.plural(left, 'teaching week') + (isBreak ? ' to go' : ' after this one')}</span>
+      <span className="xs faint">${taught > n ? 'Teaching has finished' : TS.plural(left, 'teaching week') + (isBreak || isBefore ? ' to go' : ' after this one')}</span>
     </div>`;
   }
 

@@ -206,7 +206,7 @@
     const left = st.sessions.filter((s) => T.sameDay(s.start, now) && s.status === 'planned' && s.end > now).length;
     return html`<div className="page">
       <header className="page-head">
-        <div><h1 className="h1">${greet}${name}</h1><p className="page-sub">${T.fmtDateLong(now)} · ${st.semester ? st.semester.label + ', ' + TS.model.weekInfo(st.semester, now).label.toLowerCase() : ''} · ${left ? TS.plural(left, 'study session') + ' left today.' : 'No more study planned today.'}</p></div>
+        <div><h1 className="h1">${greet}${name}</h1><p className="page-sub">${T.fmtDateLong(now)} · ${st.semester ? st.semester.label + ', ' + TS.model.weekInfo(st.semester, now).label.replace(/^[A-Z]/, (c) => c.toLowerCase()) : ''} · ${left ? TS.plural(left, 'study session') + ' left today.' : 'No more study planned today.'}</p></div>
         <div className="page-actions">${TS.pageActions()}</div>
       </header>
       <${ProposalBanner} />

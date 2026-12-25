@@ -172,6 +172,7 @@
     const last = s.match(ENDING);
     const word = last ? last[1].toLowerCase() : '';
     if (word === 'opens' || word === 'closes') return word;
+    if (!word && /\battendance\b/i.test(s)) return 'attendance';
     if (word || /\b(deadline|submission)\b/i.test(s)) return 'due';
     const length = e.end - e.start;
     if (activity(s)) return length <= 0 ? 'unsure' : activity(s) === 'E' ? 'quiz' : 'class';
@@ -180,7 +181,21 @@
     return 'unsure';
   }
   const baseTitle = (s) => (activity(s) === 'E' ? 'Class test' : String(s || '').replace(ENDING, '').trim());
-  const workKind = (s) => (QUIZ.test(s) ? 'quiz' : /\bproject\b/i.test(s) ? 'project' : /\blab (report|portfolio)\b/i.test(s) ? 'lab-report' : 'assignment');
+  /** Signing up or filling in a form takes minutes, whatever it is about. */
+  const FORM = /\b(registration|sign[- ]?up|form|survey|questionnaire)$/i;
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const DAY_MONTH = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b(?:,?\s+(20\d\d)\b)?/gi;
+  /** Modules are often copied from last year with old dates in the text. Says so when the text and the date disagree. */
+  function dateDoubt(title, description, dates) {
+    const days = dates.filter(Boolean).map((t) => new Date(t));
+    const inTitle = [...title.matchAll(DAY_MONTH)];
+    if (inTitle.length && !inTitle.some((m) => days.some((d) => d.getDate() === +m[1] && d.getMonth() === MONTHS.indexOf(m[2].toLowerCase())))) return 'The title gives a different date. Check with your lecturer.';
+    const years = [...(title + ' ' + (description || '')).matchAll(DAY_MONTH)].filter((m) => m[3]).map((m) => +m[3]);
+    const latest = Math.max(...years);
+    if (years.length && days.every((d) => latest < d.getFullYear())) return 'Loop’s text mentions ' + latest + '. Check this date with your lecturer.';
+    return null;
+  }
+  const workKind = (s) => (FORM.test(s) ? 'assignment' : QUIZ.test(s) ? 'quiz' : /\bproject\b/i.test(s) ? 'project' : /\blab (report|portfolio)\b/i.test(s) ? 'lab-report' : 'assignment');
 
   const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
   /** Every start of a weekly repeating event up to `limit`. Other kinds of repeat are read as a single date. */
@@ -216,7 +231,7 @@
     return list;
   }
 
-  const deadlineFrom = ({ code, ...d }) => ({ ...d, moduleId: code || 'MISC', taskType: null, weight: null, effortHours: null, status: 'open', source: 'file' });
+  const deadlineFrom = ({ code, ...d }) => ({ ...d, moduleId: code || 'MISC', taskType: null, weight: null, effortHours: FORM.test(d.title) ? 0.25 : null, status: 'open', source: 'file' });
 
   /** Convert parsed events to weekly classes and dated deadlines for the review step. Without a known semester, week 1 is guessed. */
   function toImport(events, now = Date.now(), { semester: known = null } = {}) {
@@ -234,23 +249,36 @@
     for (const e of events) if (e.uid) uidDates.set(e.uid, (uidDates.get(e.uid) || new Set()).add(e.start));
     const uidOf = (e) => (e.uid && uidDates.get(e.uid).size > 1 ? e.uid + '#' + T.dateKey(e.start) : e.uid);
     const timed = [];
+    let attendance = 0, over = 0;
     for (const e of events) {
       const type = eventType(e);
       const isTimed = e.end > e.start;
+      if (type === 'attendance') { attendance++; continue; }
       if (isTimed && (type === 'class' || type === 'unsure')) { timed.push({ ...e, uid: uidOf(e), unsure: type === 'unsure' && seen.get(slot(e)).size === 1 }); continue; }
       const title = baseTitle(e.summary) || 'Untitled deadline';
       const code = moduleCode(e);
       if (type === 'opens') { openings.push({ title, code, at: e.start }); continue; }
+      if (known && e.end <= now && e.end < known.week1Start) { over++; continue; }
       const uid = uidOf(e);
       const id = 'ics-' + (uid || e.summary + '@' + e.start);
       const due = isTimed && type !== 'quiz' ? e.end : e.start; // a test needs the study done before it starts
-      deadlines.set(id, { id, uid, code, title, due, kind: workKind(title), ...(type === 'unsure' ? { unsure: true } : {}) });
+      deadlines.set(id, { id, uid, code, title, due, kind: workKind(title), description: e.description, ...(type === 'unsure' ? { unsure: true } : {}) });
     }
     const loose = [];
     for (const o of openings) {
       const match = [...deadlines.values()].find((d) => d.title === o.title && d.code === o.code && d.due >= o.at);
-      if (match) match.opens = o.at; else loose.push(o);
+      if (!match) loose.push(o);
+      // A test sat in one go needs the study done before it opens, not before it closes.
+      else if (match.kind === 'quiz' && match.due - o.at <= LONG) match.due = o.at;
+      else match.opens = o.at;
     }
+    for (const d of deadlines.values()) {
+      const note = dateDoubt(d.title, d.description, [d.due, d.opens]);
+      delete d.description;
+      if (note) d.note = note;
+    }
+    if (attendance) flags.push({ type: 'info', id: 'attendance', message: TS.plural(attendance, 'attendance check') + (attendance === 1 ? ' was' : ' were') + ' left out. They happen during your classes, so there is nothing extra to plan.' });
+    if (over) flags.push({ type: 'info', id: 'over', message: TS.plural(over, 'deadline') + ' from before ' + known.label + (over === 1 ? ' was' : ' were') + ' left out.' });
     if (loose.length) flags.push({ type: 'info', id: 'openings', message: 'Opening dates aren’t deadlines, so ' + (loose.length === 1 ? 'this was' : 'these were') + ' left out: ' + loose.slice(0, 5).map((o) => o.title).join(', ') + (loose.length > 5 ? ' and ' + (loose.length - 5) + ' more' : '') + '.' });
     const first = (timed.length ? timed : events).reduce((min, e) => Math.min(min, e.start), Infinity);
     const week1Start = T.weekStart(first);
@@ -427,7 +455,7 @@
     const patch = (id, p) => { if (byId.has(id)) Object.assign(byId.get(id), p); };
     for (const id of back) patch(id, { notInLoop: false });
     for (const { unsure, ignored, ...a } of add) byId.set(a.id, { ...(byId.get(a.id) || {}), ...a, dropped: false, notInLoop: false });
-    for (const c of accept) patch(c.id, { due: c.next.due, title: c.next.title, declined: null });
+    for (const c of accept) patch(c.id, { due: c.next.due, title: c.next.title, note: c.next.note || null, declined: null });
     for (const c of decline) patch(c.id, { declined: { due: c.next.due, title: c.next.title } });
     for (const id of keep) patch(id, { notInLoop: true });
     for (const id of drop) patch(id, { notInLoop: true, dropped: true });

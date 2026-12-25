@@ -355,7 +355,7 @@
     const extra = lp(4, 'Quiz sheet', '20270226T170000Z');
     eq(titles(again(saved(), ...first, extra).added), 'Quiz sheet');
     ok(again(saved({ ignoredDeadlines: ['ics-4@loop.dcu.ie'] }), ...first, extra).added[0].ignored);
-    eq(again(saved(), ...first, lp(5, 'Old', '20270104T170000Z')).past, 1);
+    eq(again(saved(), ...first, lp(5, 'Old', '20270112T170000Z')).past, 1);
   });
   test('Choices after importing again are saved without deleting anything', () => {
     const st = saved();
@@ -374,6 +374,29 @@
     const st = { version: 1, ...saved(), profile: { name: 'Test' }, tasks: [{ id: 't', notes: 'mine' }] };
     const file = TS.exportData(st, JAN13);
     eq(file.filename, 'timestable-data-2027-01-13.json'); eq(JSON.stringify(JSON.parse(file.text).data), JSON.stringify(st));
+  });
+  /* A file laid out like Loop's own export, with made-up events. */
+  const loopFile = () => readFile(TS.testLoopExport);
+  const found = (re) => loopFile().assessments.find((a) => re.test(a.title));
+  test('Loop export: attendance checks are neither classes nor deadlines', () => {
+    const imp = loopFile();
+    eq(imp.classes.length, 0); ok(imp.flags.some((f) => f.id === 'attendance' && /^9 /.test(f.message)));
+    eq(TS.ics.questions(imp, JAN13).length, 0); ok(!imp.assessments.some((a) => /attendance/i.test(a.title)));
+  });
+  test('Loop export: every deadline this semester is found with its module', () => {
+    const imp = loopFile();
+    eq(imp.assessments.filter((a) => a.moduleId === 'ABC1001').length, 2); eq(imp.assessments.filter((a) => a.moduleId === 'ABC1002').length, 5);
+    ok(!imp.modules.some((m) => m.code === 'ABC1003'), 'a finished Semester 1 deadline is left out');
+    eq(T.fmtWhen(found(/^Sample Lab 2/).due, JAN13), 'Thu 1 Apr, 23:00', 'summer time');
+    const test1 = found(/^Class Test 1/);
+    eq(T.fmtWhen(test1.due, JAN13), 'Sat 13 Feb, 10:00', 'study is due before the test opens'); eq(test1.kind, 'quiz');
+    const forms = imp.assessments.filter((a) => /(Registration|Form)$/.test(a.title));
+    ok(forms.length === 2 && forms.every((a) => a.kind === 'assignment' && a.effortHours === 0.25), 'forms take minutes');
+  });
+  test('Loop export: dates left over from last year are pointed out', () => {
+    const note = (re) => found(re).note || '';
+    ok(/title gives a different date/.test(note(/^Class Test 2/))); ok(/mentions 2026/.test(note(/^Sample Report 1/))); ok(/mentions 2026/.test(note(/Entry Form/)));
+    eq(note(/^Class Test 1/), ''); eq(note(/^Sample Lab 1/), '');
   });
   test('DCU timetable activity names are understood', () => {
     const one = (title, d) => ({ uid: title, title, at: d + 'T100000', end: d + 'T120000' });

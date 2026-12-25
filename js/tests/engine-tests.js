@@ -226,7 +226,7 @@
     eq(lec.day, 0); eq(lec.start, '09:00'); eq(lec.kind, 'lecture');
     const lab = imp.classes.find((c) => c.module === 'EE101');
     eq(lab.kind, 'lab'); eq(lab.weeks, 'odd');
-    ok(imp.classes.some((c) => c.module === 'MISC' && c.flag), 'uncoded event flagged');
+    ok(imp.classes.some((c) => c.module === 'MISC' && c.unsure), 'uncoded event is asked about');
   });
   /* Moodle writes a deadline as an event with the same start and end, in UTC, with the course in CATEGORIES. */
   const moodleEvent = (o) => ['BEGIN:VEVENT', 'UID:' + (o.uid || '1@loop.dcu.ie'), 'SUMMARY:' + (o.title || 'Assignment 1 is due'), 'DESCRIPTION:' + (o.description || ''), 'CLASS:PUBLIC',
@@ -275,6 +275,36 @@
     const imp = readFile(moodle({ uid: 'a', title: 'Chapter 3', at: '20270118T090000Z' }, { uid: 'b', title: 'Report is due', at: '20270122T170000Z' }, { uid: 'c', title: 'Guest speaker', at: '20270119T090000Z', end: '20270119T100000Z' }));
     eq(imp.assessments.filter((a) => a.unsure).map((a) => a.title).join(), 'Chapter 3');
     eq(imp.classes.filter((c) => c.unsure).length, 1);
+  });
+  test('Unticked deadlines are not saved, and ticked ones become tasks', () => {
+    const imp = readFile(moodle({ uid: 'a', title: 'Essay is due', at: '20270122T170000Z' }, { uid: 'b', title: 'Report is due', at: '20270121T170000Z' }));
+    const kept = TS.ics.settle(imp, { excludedDeadlines: ['ics-a'] });
+    eq(kept.assessments.map((a) => a.title).join(), 'Report');
+    const st = baseState({ semester: kept.semester, modules: kept.modules.map((m) => ({ ...m, id: m.code })), classes: [], assessments: kept.assessments });
+    const p = E.buildPlan(st, JAN13);
+    ok(p.tasks.some((t) => t.id === 'assess:ics-b')); ok(!p.tasks.some((t) => t.id === 'assess:ics-a'));
+    ok(p.sessions.some((s) => s.taskId === 'assess:ics-b'), 'study planned');
+  });
+  test('Answers about unclear events are applied', () => {
+    const imp = readFile(moodle({ uid: 'a', title: 'Chapter 3', at: '20270118T090000Z' }, { uid: 'b', title: 'Presentation', at: '20270119T090000Z', end: '20270119T100000Z', category: '' }));
+    const qs = TS.ics.questions(imp, JAN13); eq(qs.length, 2);
+    const answer = (x, y) => TS.ics.settle(imp, { resolutions: { [qs[0].id]: x, [qs[1].id]: y } });
+    eq(answer('deadline', 'class').assessments.length, 1); eq(answer('skip', 'class').classes.length, 1);
+    const both = answer('skip', 'deadline'); eq(both.classes.length, 0); eq(both.assessments[0].id, 'ics-b'); ok(!('unsure' in both.assessments[0]));
+    eq(answer('deadline', 'skip').modules.map((m) => m.code).join(), 'EEN1017', 'no empty “Other classes”');
+  });
+  test('A deadlines file joins the timetable instead of replacing it', () => {
+    const table = { origin: 'loop', classes: [{ id: 'c1', module: 'EEN1017' }], modules: [{ code: 'EEN1017' }], assessments: [{ id: 'X' }], flags: [], originDetail: 'T' };
+    const file = { origin: 'ics', originDetail: 'F', ...readFile(moodle({ uid: 'a', at: '20270122T170000Z' })) };
+    for (const both of [TS.ics.combine(table, file), TS.ics.combine(file, table)]) {
+      eq(both.origin, 'loop'); eq(both.classes.length, 1); eq(both.modules.length, 1); eq(both.assessments.map((a) => a.id).join(), 'X,ics-a');
+    }
+    eq(TS.ics.combine(TS.ics.combine(table, file), file).assessments.length, 2, 'the same file twice gives one deadline');
+    const oneOff = { ...file, ...readFile(moodle({ uid: 'a', at: '20270122T170000Z' }, { uid: 'g', title: 'Guest speaker', at: '20270119T120000Z', end: '20270119T130000Z' })) };
+    const withOneOff = TS.ics.combine(oneOff, table);
+    eq(withOneOff.classes.length, 2, 'an unclear event is not a timetable'); eq(withOneOff.assessments.length, 2);
+    eq(TS.ics.combine({ ...table, assessments: file.assessments }, table).assessments.length, 2, 'fetching the timetable again keeps the file\u2019s deadlines');
+    eq(TS.ics.combine(table, { ...table, originDetail: 'new' }).originDetail, 'new', 'a second timetable replaces the first');
   });
   test('An alarm inside an event does not change the event', () => {
     const ev = TS.ics.parseICS(moodle({ at: '20270212T235900Z' }).replace('END:VEVENT', 'BEGIN:VALARM\r\nDESCRIPTION:Reminder\r\nDURATION:PT15M\r\nEND:VALARM\r\nEND:VEVENT'));

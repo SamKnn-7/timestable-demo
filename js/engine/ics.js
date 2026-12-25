@@ -175,6 +175,8 @@
   const baseTitle = (s) => String(s || '').replace(ENDING, '').trim();
   const workKind = (s) => (QUIZ.test(s) ? 'quiz' : /\bproject\b/i.test(s) ? 'project' : /\blab (report|portfolio)\b/i.test(s) ? 'lab-report' : 'assignment');
 
+  const deadlineFrom = ({ code, ...d }) => ({ ...d, moduleId: code || 'MISC', taskType: null, weight: null, effortHours: null, status: 'open', source: 'file' });
+
   /** Convert parsed events to weekly classes and dated deadlines for the review step. Without a known semester, week 1 is guessed. */
   function toImport(events, now = Date.now(), { semester: known = null } = {}) {
     const groups = new Map();
@@ -211,7 +213,7 @@
       const end = T.hm(e.end);
       if (e.end - e.start > LONG) { skipped++; continue; }
       const key = [code || e.summary, day, start, end].join('|');
-      if (!groups.has(key)) groups.set(key, { code, summary: e.summary || 'Untitled', day, start, end, room: e.location || null, dates: [], rrule: e.rrule || null, unsure: e.unsure, kind: kindFrom((e.summary || '') + ' ' + (e.description || '')) });
+      if (!groups.has(key)) groups.set(key, { code, summary: e.summary || 'Untitled', day, start, end, room: e.location || null, dates: [], rrule: e.rrule || null, unsure: e.unsure, uid: e.uid, at: e.start, kind: kindFrom((e.summary || '') + ' ' + (e.description || '')) });
       groups.get(key).dates.push(e.start);
     }
     const first = (timed.length ? timed : events).reduce((min, e) => Math.min(min, e.start), Infinity);
@@ -238,21 +240,72 @@
         const tw = TS.model.teachingWeek(semester, sorted[0]);
         weeks = tw % 2 === 1 ? 'odd' : 'even';
       }
-      const id = 'ics' + ++i + '-' + code.toLowerCase();
-      const c = { id, module: code, kind: g.kind, day: g.day, start: g.start, end: g.end, room: g.room, weeks, ...(g.unsure ? { unsure: true, title: g.summary } : {}) };
-      if (!g.code) c.flag = { type: 'info', id: 'nocode-' + id, message: '“' + g.summary + '” has no module code, so it was filed under “Other classes”. Remove it if it isn’t a class.' };
+      const id = g.unsure ? 'ics-one-' + (g.uid || g.summary + '@' + g.at) : 'ics' + ++i + '-' + code.toLowerCase();
+      const c = { id, module: code, kind: g.kind, day: g.day, start: g.start, end: g.end, room: g.room, weeks, ...(g.unsure ? { unsure: true, title: g.summary, uid: g.uid, at: g.at } : {}) };
+      if (g.unsure) { /* the review step asks about this one */ }
+      else if (!g.code) c.flag = { type: 'info', id: 'nocode-' + id, message: '“' + g.summary + '” has no module code, so it was filed under “Other classes”. Remove it if it isn’t a class.' };
       else if (alt) c.flag = { type: 'info', id: 'alt-' + id, message: g.summary + ' repeats every second week. It was set to ' + (weeks === 'odd' ? 'odd' : 'even') + ' teaching weeks from the file’s dates.' };
       classes.push(c);
     }
     const assessments = [...deadlines.values()].sort((a, b) => a.due - b.due).map(({ code, ...d }) => {
       addModule(code || 'MISC', code ? null : 'Other classes');
-      return { ...d, moduleId: code || 'MISC', taskType: null, weight: null, effortHours: null, status: 'open', source: 'file' };
+      return deadlineFrom({ code, ...d });
     });
-    const uncoded = assessments.filter((a) => a.moduleId === 'MISC').length;
-    if (uncoded) flags.push({ type: 'info', id: 'nocode-deadlines', message: TS.plural(uncoded, 'deadline') + ' had no module code, so ' + (uncoded === 1 ? 'it was' : 'they were') + ' filed under “Other classes”.' });
     if (skipped) flags.push({ type: 'info', id: 'skipped', message: TS.plural(skipped, 'event') + ' longer than 6 hours (like all-day events) were left out.' });
     return { semester, modules: [...modules.values()], classes, assessments, flags, eventCount: events.length };
   }
 
-  TS.ics = { checkFeedUrl, fetchFeed, parseICS, readCalendar, eventType, toImport };
+  /* ---- Review step ---- */
+  /** One-off events the file left unclear don't make a timetable. */
+  const hasTimetable = (x) => x.classes.some((c) => !c.unsure);
+  const fromFile = (x) => x.assessments.filter((a) => a.source === 'file');
+  /** Join a timetable and a deadlines file, whichever came first. A second timetable replaces the first,
+      and a second deadlines file updates the first. */
+  function combine(prev, next) {
+    if (!prev) return next;
+    const replaces = hasTimetable(prev) && hasTimetable(next);
+    if (replaces && (fromFile(next).length || !fromFile(prev).length)) return next;
+    const [base, extra] = hasTimetable(prev) && !replaces ? [prev, next] : [next, prev];
+    const later = new Set([...next.assessments, ...next.classes].map((x) => x.id));
+    const keep = (x) => (list) => list.filter((y) => x === next || !later.has(y.id));
+    const codes = new Set(base.modules.map((m) => m.code));
+    const classes = [...keep(base)(base.classes), ...keep(extra)(extra.classes.filter((c) => c.unsure))];
+    const assessments = [...keep(base)(base.assessments), ...keep(extra)(fromFile(extra))];
+    const used = new Set([...classes.map((c) => c.module), ...assessments.map((a) => a.moduleId)]);
+    const flags = new Map([...base.flags, ...(replaces ? [] : extra.flags)].filter((f) => f.id !== 'no-deadlines').map((f) => [f.id, f]));
+    return {
+      ...base, classes, assessments, flags: [...flags.values()],
+      modules: [...base.modules, ...extra.modules.filter((m) => !codes.has(m.code) && used.has(m.code))],
+      originDetail: [...new Set([base.originDetail, extra.originDetail].filter(Boolean))].join(' + '),
+    };
+  }
+
+  /** What the student still has to answer about events the file left unclear. */
+  function questions(imp, now) {
+    const ask = (x, id, what) => ({ type: 'choice', id, message: 'What is “' + x.title + '”' + what + '?' });
+    return [
+      ...imp.assessments.filter((a) => a.unsure && a.due > now).map((a) => ({ ...ask(a, 'kind-' + a.id, ' on ' + T.fmtDate(a.due) + ' at ' + T.hm(a.due)),
+        options: [{ value: 'deadline', label: 'A deadline' }, { value: 'skip', label: 'Not a deadline' }] })),
+      ...imp.classes.filter((c) => c.unsure).map((c) => ({ ...ask(c, 'kind-' + c.id, ', ' + T.DOW_LONG[c.day] + ' ' + c.start + '–' + c.end),
+        options: [{ value: 'class', label: 'A class' }, { value: 'deadline', label: 'A deadline' }, { value: 'skip', label: 'Leave it out' }] })),
+    ];
+  }
+
+  /** Apply the student's answers and ticks. Nothing unticked or rejected gets through. */
+  function settle(imp, { resolutions = {}, excludedDeadlines = [] } = {}) {
+    const answer = (x) => (x.unsure ? resolutions['kind-' + x.id] : null);
+    const clean = ({ unsure, title, at, uid, ...c }) => c;
+    const assessments = imp.assessments.filter((a) => !excludedDeadlines.includes(a.id) && answer(a) !== 'skip').map(({ unsure, moduleAnswered, ...a }) => a);
+    const classes = [];
+    for (const c of imp.classes) {
+      const as = answer(c);
+      if (as === 'skip') continue;
+      if (as === 'deadline') { const id = 'ics-' + (c.uid || c.title + '@' + c.at); if (!excludedDeadlines.includes(id)) assessments.push(deadlineFrom({ id, uid: c.uid || null, code: c.module, title: c.title, due: c.at, kind: workKind(c.title) })); }
+      else classes.push(clean(c));
+    }
+    const used = new Set([...classes.map((c) => c.module), ...assessments.map((a) => a.moduleId)]);
+    return { ...imp, classes, assessments, modules: imp.modules.filter((m) => m.code !== 'MISC' || used.has('MISC')) };
+  }
+
+  TS.ics = { checkFeedUrl, fetchFeed, parseICS, readCalendar, eventType, toImport, hasTimetable, combine, questions, settle };
 })();

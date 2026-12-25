@@ -156,6 +156,8 @@
     hasDemoData(programmeId, year) { return Boolean(TIMETABLES[programmeId + '-' + year]); },
     /** What the welcome screen can promise today. */
     ece2Summary(now = Date.now()) { const e = ece2On(now); return { label: e.label, modules: e.modules.length, classes: e.classes.length }; },
+    /** Modules with a published name, for matching codes found in a calendar file. */
+    officialModules(now = Date.now()) { return ece2On(now).modules.map((m) => ({ code: m.code, name: m.name })); },
     isOfficial(programmeId, year) { const t = TIMETABLES[programmeId + '-' + year]; return Boolean(t && t.official); },
 
     /** Simulated authorisation. No credentials are requested or stored. */

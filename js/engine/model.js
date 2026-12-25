@@ -5,7 +5,7 @@
   const T = TS.time;
   const MIN = T.MIN;
 
-  const KIND_LABEL = { lecture: 'Lecture', lab: 'Lab', tutorial: 'Tutorial', makeup: 'Make-up', work: 'Work', gym: 'Gym', sport: 'Sport', society: 'Society', personal: 'Personal', unavailable: 'Unavailable' };
+  const KIND_LABEL = { lecture: 'Lecture', lab: 'Lab', tutorial: 'Tutorial', makeup: 'Make-up', test: 'Class test', work: 'Work', gym: 'Gym', sport: 'Sport', society: 'Society', personal: 'Personal', unavailable: 'Unavailable' };
   const TASK_TYPES = {
     prelab: { label: 'Pre-lab', icon: 'FlaskConical' },
     labreport: { label: 'Lab report', icon: 'NotebookPen' },
@@ -41,6 +41,12 @@
     const monday = T.dateKey(T.weekStart(t));
     const first = T.dateKey(sem.week1Start);
     return calendarWeek(sem, t) - (sem.breakWeeks || []).filter((b) => b >= first && b < monday).length;
+  }
+  /** Monday of a teaching week, skipping break weeks. */
+  function teachingWeekStart(sem, week) {
+    let monday = sem.week1Start;
+    for (let left = week - 1; left > 0 || isBreakWeek(sem, monday); monday = T.addDays(monday, 7)) if (!isBreakWeek(sem, monday)) left--;
+    return monday;
   }
   /** Where a date sits in the semester: `taught` is the number of the latest teaching week so far. */
   function weekInfo(sem, t) {
@@ -187,6 +193,7 @@
       }
     }
 
+    const examModules = new Set((state.assessments || []).filter((a) => a.kind === 'exam').map((a) => a.moduleId));
     // Weekly lecture review + active recall, per module, for this week and next.
     for (let ws = T.weekStart(now); ws < horizonEnd; ws = T.addDays(ws, 7)) {
       const we = T.addDays(ws, 7);
@@ -208,7 +215,7 @@
         // Nothing has been taught yet, so there is nothing to recall.
         if (state.semester && weekInfo(state.semester, ws).isBefore) continue;
         // After teaching ends, exam revision replaces weekly recall.
-        if (state.semester && state.semester.examWindow && tw > state.semester.teachingWeeks) continue;
+        if (state.semester && state.semester.examWindow && tw > state.semester.teachingWeeks && examModules.has(m.id)) continue;
         const conf = m.confidence != null ? m.confidence : 2;
         const base = conf === 1 ? 60 : conf === 3 ? 25 : 40;
         const topics = m.topics || [];
@@ -275,7 +282,7 @@
 
   TS.model = {
     KIND_LABEL, TASK_TYPES, COMMIT_KINDS,
-    calendarWeek, teachingWeek, weekInfo, isBreakWeek, isClosedDay, weekMatches, weeksLabel, expandFixed, deriveTasks, syncTasks, effortFactor,
+    calendarWeek, teachingWeek, teachingWeekStart, weekInfo, isBreakWeek, isClosedDay, weekMatches, weeksLabel, expandFixed, deriveTasks, syncTasks, effortFactor,
     contactMinutesPerWeek, independentTargetPerWeek, taskEstimate,
   };
 })();

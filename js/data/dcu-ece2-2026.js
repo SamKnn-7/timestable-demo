@@ -114,13 +114,16 @@
   ];
 
   TS.dcuEce2 = {
+    label: 'Semester 1',
     retrieved: '23 Nov 2026',
     sourceLabel: 'DCU MyTimetable, ECE2, copied 23 Nov 2026',
     week1: new Date(2026, 8, 7).getTime(),          // Monday of teaching week 1
     teachingWeeks: 12,
     examStart: new Date(2026, 11, 7).getTime(),     // exam period 7–19 December 2026
     examEnd: new Date(2026, 11, 19).getTime(),
+    calendar: TS.dcuCalendar.semesters.find((s) => s.label === 'Semester 1'),
     modules,
     classes,
+    flags: [{ type: 'info', id: 'undated', message: 'EEN1018 exercises, the EEN1023 lab portfolio and EEN1091 homework count for marks, but DCU doesn\u2019t publish their dates. Add them in Tasks when they\u2019re announced.' }],
   };
 })();

@@ -352,6 +352,33 @@
     const i = M.weekInfo(SEM2, d27(1, 4)); eq(i.label, 'Starts 11 Jan'); eq(i.left, 12);
   });
 
+  /* ---------- published ECE2 timetable, Semester 2 ---------- */
+  const O2 = TS.dcuEce2Sem2;
+  const ece2 = { semester: O2.calendar, modules: O2.modules.map((m) => ({ ...m, id: m.code })), classes: O2.classes.map((c, i) => ({ ...c, id: 'c' + i, moduleId: c.module })), commitments: [], exceptions: [], blocks: [] };
+  test('ECE2 Semester 2 has 6 modules and 33 published entries', () => { eq(O2.modules.length, 6); eq(O2.classes.length, 33); });
+  test('ECE2 Semester 2 class counts match MyTimetable week by week, less closed days', () => {
+    // MyTimetable shows 219 classes. 8 of them fall on days DCU is closed.
+    const expected = [20, 19, 19, 17 - 1, 19, 18, 0, 18, 18, 19 - 3, 17 - 3, 17 - 1, 18];
+    expected.forEach((n, i) => eq(classesOn(ece2, T.addDays(d27(1, 11), i * 7), T.addDays(d27(1, 11), (i + 1) * 7)), n, 'calendar week ' + (i + 1)));
+  });
+  test('EEN1017 labs fall in odd teaching weeks', () => eq(O2.classes.find((c) => c.activity === 'EEN1017[2]OC/P1/01').weeks.join(), '3,5,7,9,11'));
+  test('Missing Semester 2 details are flagged, not filled in', () => {
+    for (const m of O2.modules) {
+      if (m.code !== 'EEN1017') ok(m.page === 'partial' && m.pageNote && !m.topics.length, m.code + ' must say what is missing');
+      ok(m.assessments.every((a) => a.weight != null || a.flag), m.code + ' has an unflagged weight');
+    }
+  });
+  test('A teaching week number turns back into the right Monday', () => {
+    for (const [w, m, d] of [[1, 1, 11], [6, 2, 15], [7, 3, 1], [12, 4, 5]]) eq(T.dateKey(M.teachingWeekStart(SEM2, w)), T.dateKey(d27(m, d)));
+    eq(T.dateKey(M.teachingWeekStart(O.calendar, 12)), '2026-11-23');
+  });
+  test('Recall continues after teaching for a module with no known exam', () => {
+    const st = sem2State({ semester: O2.calendar, assessments: [{ id: 'X', moduleId: 'EEN1022', title: 'Exam', kind: 'exam', weight: 75 }] });
+    const ids = E.buildPlan(st, d27(4, 12, '08:00')).tasks.map((t) => t.id);
+    ok(!ids.includes('recall:EEN1022:2027-04-12'), 'exam revision replaces recall');
+    ok(ids.includes('recall:EEN1091:2027-04-12'), 'module without exam details keeps recall');
+  });
+
   /* ---------- render ---------- */
   const passed = results.filter((r) => r.ok).length;
   const el = document.getElementById('results');

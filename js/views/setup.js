@@ -46,6 +46,7 @@
   }
 
   function Welcome() {
+    const ece2 = loop.ece2Summary();
     return html`<main className="welcome">
       <div className="welcome-copy">
         <div className="row-between"><${TS.Brand} /><${TS.DemoFlag}>Demo build<//></div>
@@ -61,7 +62,7 @@
             <button className="btn btn-primary btn-lg" onClick=${() => A.setupGo('uni')} data-autofocus>Set up my semester <${Icon} name="ArrowRight" /></button>
             <span className="small faint">About 3 minutes</span>
           </div>
-          <p className="welcome-fact">Includes DCU’s published 2026/27 ECE2 timetable: 6 modules and 21 classes.</p>
+          <p className="welcome-fact">Includes DCU’s published 2026/27 ECE2 ${ece2.label} timetable: ${ece2.modules} modules and ${ece2.classes} classes.</p>
         </div>
         <div className="welcome-foot"><span>The Loop connection is simulated. Your data stays in this browser.</span></div>
       </div>
@@ -148,7 +149,7 @@
       </div>
       ${uni && !uni.connector && html`<div className="notice"><${Icon} name="Info" /><div>${uni.name} isn’t connected to ${TS.brand.name} yet. You can import a calendar file or enter your classes by hand, and everything else works the same.</div></div>`}
       ${uni && uni.connector && !hasData && html`<div className="notice notice-warn"><${Icon} name="TriangleAlert" /><div><strong>No sample timetable for this course and year.</strong> The demo has data for <b>Electronic & Computer Engineering, Year 2</b> and <b>Computer Science, Year 2</b>. Pick one of those to try the Loop connector, or continue and import a file instead.</div></div>`}
-      ${hasData && html`<div className="notice notice-accent"><${Icon} name="Plug" /><div><strong>DCU Loop is available.</strong> Next, ${TS.brand.name} can pull your modules, weekly timetable and module pages in one go. ${loop.isOfficial(su.programmeId, su.year) ? 'The connection is simulated, but the timetable and module details are DCU\u2019s published 2026/27 ones.' : 'In this demo the connection is simulated and this course uses sample data.'}</div></div>`}
+      ${hasData && html`<div className="notice notice-accent"><${Icon} name="Plug" /><div><strong>DCU Loop is available.</strong> Next, ${TS.brand.name} can pull your modules, weekly timetable and module pages in one go. ${loop.isOfficial(su.programmeId, su.year) ? 'The connection is simulated, but the timetable and any module details shown are DCU\u2019s published 2026/27 ones.' : 'In this demo the connection is simulated and this course uses sample data.'}</div></div>`}
     <//>`;
   }
 
@@ -169,7 +170,7 @@
     for (const a of assessments) if (a.flag && a.kind !== 'exam') flags.push({ type: a.weight == null ? 'weight' : 'info', id: 'w-' + a.id, assessmentId: a.id, message: a.moduleId + ' · ' + a.title + ': ' + a.flag });
     const exams = assessments.filter((a) => a.kind === 'exam' && !a.due);
     if (exams.length) flags.push({ type: 'info', id: 'exams', message: tt.semester.examWindow ? 'Individual exam dates aren\u2019t on the ECE2 timetable yet. DCU\u2019s exam period is ' + T.fmtDayMonth(tt.semester.examWindow.start) + ' to ' + T.fmtDayMonth(tt.semester.examWindow.end) + ', so revision is planned for the time before it.' : 'No exam dates are published yet for ' + TS.plural(exams.length, 'module') + '. Revision is planned weekly until they are, then it ramps up before each exam.' });
-    return { origin: 'loop', originDetail: tt.semester.official ? TS.dcuEce2.sourceLabel : 'Simulated Loop sample data', semester: tt.semester, modules, classes: tt.classes, assessments, flags };
+    return { origin: 'loop', originDetail: tt.semester.official ? tt.semester.sourceLabel : 'Simulated Loop sample data', semester: tt.semester, modules, classes: tt.classes, assessments, flags };
   }
 
   function LoopPanel() {
@@ -209,7 +210,7 @@
     const icon = { run: 'LoaderCircle', done: 'CircleCheck', warn: 'TriangleAlert', fail: 'CircleX' };
     return html`<div className="connect">
       <div className="notice notice-accent"><${Icon} name="ShieldCheck" /><div>
-        <strong>Simulated connection.</strong> ${TS.brand.name} has no access to Loop yet, so no sign-in happens here. ${loop.isOfficial(su.programmeId, su.year) ? 'This course loads DCU\u2019s published 2026/27 ECE2 timetable and module specifications.' : 'This course loads sample data shaped like Loop\u2019s.'} In the real product this step opens DCU\u2019s own sign-in page; ${TS.brand.name} never sees your password.
+        <strong>Simulated connection.</strong> ${TS.brand.name} has no access to Loop yet, so no sign-in happens here. ${loop.isOfficial(su.programmeId, su.year) ? 'This course loads DCU\u2019s published 2026/27 ECE2 timetable, and module specifications where they could be copied.' : 'This course loads sample data shaped like Loop\u2019s.'} In the real product this step opens DCU\u2019s own sign-in page; ${TS.brand.name} never sees your password.
       </div></div>
       ${log.length > 0 && html`<ul className="log" aria-live="polite">
         ${log.map((l) => html`<li key=${l.id} className=${l.state}><${Icon} name=${l.state === 'run' ? 'RefreshCw' : icon[l.state]} /><span>${l.text}</span><span className="log-meta">${l.meta || ''}</span></li>`)}
@@ -378,7 +379,7 @@
       note=${unresolved ? TS.plural(unresolved, 'choice') + ' still needed above' : 'Looks right? You can edit any of this later.'}>
       <${Head} title="Check your imported timetable">Nothing is saved until you finish setup. Fix anything wrong and answer the questions below.<//>
       <p className="summary-line"><b>${TS.plural(imp.modules.length, 'module')}</b>, <b>${TS.plural(imp.classes.length, 'class', 'classes')}</b> and <b>${TS.plural(deadlines.length, 'upcoming deadline')}</b>, ${weekText}${imp.origin === 'loop' || sem.dated ? '' : ' (assumed)'}.</p>
-      ${sem.official && html`<div className="notice notice-ok"><${Icon} name="BadgeCheck" /><div><strong>Published DCU timetable.</strong> ${TS.dcuEce2.sourceLabel}. ${sem.replay ? 'Teaching has finished, so this demo replays Week 9 to show a normal week.' : 'Check MyTimetable for any changes since then.'}</div></div>`}
+      ${sem.official && html`<div className="notice notice-ok"><${Icon} name="BadgeCheck" /><div><strong>Published DCU timetable.</strong> ${sem.sourceLabel || TS.dcuEce2.sourceLabel}. ${sem.replay ? 'Teaching has finished, so this demo replays Week 9 to show a normal week.' : 'Check MyTimetable for any changes since then.'}</div></div>`}
       ${sem.dated && html`<div className="notice"><${Icon} name="CalendarDays" /><div><strong>${sem.label} dates are filled in.</strong> Week 1 starts on ${T.fmtDate(sem.week1Start)}. ${TS.dcuCalendar.sourceLabel}.</div></div>`}
       ${imp.origin !== 'loop' && !sem.dated && html`<div className="field" style=${{ maxWidth: '360px' }}>
         <label className="field-label" htmlFor="tw-sel">Which teaching week is it now?</label>
@@ -416,7 +417,7 @@
           return html`<div key=${m.code} className=${cx('modgroup m', off && 'excluded')} style=${{ '--h': hue }}>
             <div className="modgroup-head">
               <span className="pip pip-lg"></span><span className="mono" style=${{ fontWeight: 600 }}>${m.code}</span><span className="name grow">${m.name}</span>
-              <span className="xs faint">${m.ects} ECTS${m.lecturer ? ' · ' + m.lecturer : ''}</span>
+              <span className="xs faint">${m.ects ? m.ects + ' ECTS' : 'Credits not confirmed'}${m.lecturer ? ' · ' + m.lecturer : ''}</span>
               <${TS.Switch} id=${'inc-' + m.code} checked=${!off} onChange=${() => toggle('excludedModules', m.code)} label=${html`<span className="sr-only">Include ${m.code}</span>`} />
             </div>
             <div className="table-scroll"><table className="imp-table">

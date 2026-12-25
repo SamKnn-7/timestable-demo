@@ -80,6 +80,7 @@
       <div className="task-main" role="button" tabIndex="0" onClick=${() => TS.openOverlay('task', { id: t.id })} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), TS.openOverlay('task', { id: t.id }))}>
         <span className="task-title">${t.title}</span>
         <span className="task-sub">
+          <span className=${cx('task-due only-phone', dueCls)}>${t.type === 'examprep' ? 'Exam period from ' + T.fmtDate(t.due) : t.due ? 'Due ' + T.fmtWhen(t.due, now) : 'No deadline'}</span>
           ${m && html`<span className="row m" style=${{ gap: '5px', '--h': m.hue }}><span className="pip"></span><span className="mono">${m.code}</span></span>`}
           <span>${TS.typeLabel(t.type)}</span>
           ${t.weight != null && html`<span>${t.weight}%</span>`}

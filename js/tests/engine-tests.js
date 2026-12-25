@@ -228,10 +228,54 @@
     eq(lab.kind, 'lab'); eq(lab.weeks, 'odd');
     ok(imp.classes.some((c) => c.module === 'MISC' && c.flag), 'uncoded event flagged');
   });
+  /* Moodle writes a deadline as an event with the same start and end, in UTC, with the course in CATEGORIES. */
+  const moodleEvent = (o) => ['BEGIN:VEVENT', 'UID:' + (o.uid || '1@loop.dcu.ie'), 'SUMMARY:' + (o.title || 'Assignment 1 is due'), 'DESCRIPTION:' + (o.description || ''), 'CLASS:PUBLIC',
+    'DTSTART:' + o.at, 'DTEND:' + (o.end || o.at), ...(o.category === undefined ? ['CATEGORIES:EEN1017'] : o.category ? ['CATEGORIES:' + o.category] : []), 'END:VEVENT'].join('\r\n');
+  const moodle = (...events) => ['BEGIN:VCALENDAR', 'METHOD:PUBLISH', 'VERSION:2.0', ...events.map(moodleEvent), 'END:VCALENDAR', ''].join('\r\n');
+  const JAN13 = new Date(2027, 0, 13, 10).getTime();
+  const readFile = (text) => TS.ics.toImport(TS.ics.parseICS(text), JAN13, { semester: TS.dcuCalendar.datesFor(JAN13) });
+  test('A Moodle deadline imports with its date, module and teaching week', () => {
+    const imp = readFile(moodle({ at: '20270212T235900Z' }));
+    eq(imp.assessments.length, 1); eq(imp.classes.length, 0, 'not a class');
+    const a = imp.assessments[0];
+    eq(T.fmtDate(a.due) + ' ' + T.hm(a.due), 'Fri 12 Feb 23:59'); eq(a.moduleId, 'EEN1017');
+    eq(M.teachingWeek(imp.semester, a.due), 5); eq(imp.modules[0].code, 'EEN1017');
+  });
+  test('UTC deadlines show Irish time after the clocks change', () => {
+    const due = readFile(moodle({ at: '20270402T225900Z' })).assessments[0].due;
+    eq(T.fmtDate(due) + ' ' + T.hm(due), 'Fri 2 Apr 23:59');
+  });
+  test('Times in another time zone are converted to Irish time', () => {
+    const at = (line) => T.hm(TS.ics.parseICS(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', line, 'SUMMARY:x', 'END:VEVENT', 'END:VCALENDAR'].join('\n'))[0].start);
+    eq(at('DTSTART;TZID=America/New_York:20270212T100000'), '15:00');
+    eq(at('DTSTART;TZID="Europe/Dublin":20270402T090000'), '09:00');
+    eq(at('DTSTART;TZID=Made Up Time:20270402T090000'), '09:00', 'unknown zone is read as written');
+  });
+  test('The module code is found in the category or the description', () => {
+    const code = (o) => readFile(moodle({ at: '20270212T235900Z', ...o })).assessments[0].moduleId;
+    eq(code({ category: '2027_EEN1017[2]' }), 'EEN1017', 'category');
+    eq(code({ category: '', description: 'Submit the EEN1019 report' }), 'EEN1019', 'description');
+    eq(code({ category: 'EEN1017', title: 'Report for MAR 2027 is due' }), 'EEN1017', 'a month is not a module');
+    eq(code({ category: '', description: 'EEN1017 and EEN1019 students' }), 'MISC', 'two codes are not a match');
+  });
+  test('An alarm inside an event does not change the event', () => {
+    const ev = TS.ics.parseICS(moodle({ at: '20270212T235900Z' }).replace('END:VEVENT', 'BEGIN:VALARM\r\nDESCRIPTION:Reminder\r\nDURATION:PT15M\r\nEND:VALARM\r\nEND:VEVENT'));
+    eq(ev.length, 1); eq(ev[0].description, ''); eq(ev[0].end, ev[0].start);
+  });
+  test('Empty, broken and very large files are handled', () => {
+    const fails = (text) => { try { TS.ics.readCalendar(text); return null; } catch (e) { return e.message; } };
+    ok(/empty/.test(fails('')), 'empty'); ok(/isn\u2019t a calendar/.test(fails('<html>Log in</html>')), 'web page');
+    ok(/no dated events/.test(fails('BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:soon\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:2027')), 'broken');
+    const t0 = performance.now();
+    const imp = readFile(moodle(...Array.from({ length: 2000 }, (_, i) => ({ uid: i + '@loop.dcu.ie', title: 'Task ' + i, at: '20270212T235900Z' }))));
+    eq(imp.assessments.length, 2000); ok(performance.now() - t0 < 2000, 'took ' + Math.round(performance.now() - t0) + ' ms');
+  });
   test('Feed links: webcal accepted, Loop pages and PDFs explained', () => {
     ok(TS.ics.checkFeedUrl('webcal://example.com/cal.ics').ok);
     const l = TS.ics.checkFeedUrl('https://loop.dcu.ie/course/view.php?id=1');
     ok(!l.ok && l.kind === 'loop-page');
+    const x = TS.ics.checkFeedUrl('https://loop.dcu.ie/calendar/export_execute.php?userid=1&authtoken=abc&preset_what=all');
+    ok(!x.ok && x.kind === 'loop-export' && !/abc/.test(x.error), 'export links get their own message, without the token');
     ok(!TS.ics.checkFeedUrl('https://example.com/timetable.pdf').ok);
     ok(!TS.ics.checkFeedUrl('not a url').ok);
   });

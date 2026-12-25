@@ -226,11 +226,10 @@
   }
 
   function applyIcs(text, detail) {
-    const events = TS.ics.parseICS(text);
-    if (!events.length) throw new Error('No timed events were found in that calendar.');
+    const events = TS.ics.readCalendar(text);
     const imp = TS.ics.toImport(events, Date.now(), { semester: knownSemester() });
-    A.setup({ imported: { origin: 'ics', originDetail: detail, semester: imp.semester, modules: imp.modules, classes: imp.classes, assessments: [], flags: [...imp.flags, { type: 'info', id: 'no-deadlines', message: 'Calendar files only contain classes. Add deadlines in Tasks after setup, or connect Loop to read them from module pages.' }], eventCount: imp.eventCount }, resolutions: {}, excludedModules: [], excludedClasses: [] });
-    TS.toast('Read ' + TS.plural(imp.eventCount, 'event') + ' into ' + imp.classes.length + ' weekly classes.', { tone: 'ok' });
+    A.setup({ imported: { origin: 'ics', originDetail: detail, semester: imp.semester, modules: imp.modules, classes: imp.classes, assessments: imp.assessments, flags: imp.assessments.length ? imp.flags : [...imp.flags, { type: 'info', id: 'no-deadlines', message: 'This file has classes but no deadlines. Add deadlines in Tasks after setup.' }], eventCount: imp.eventCount }, resolutions: {}, excludedModules: [], excludedClasses: [] });
+    TS.toast('Read ' + TS.plural(imp.eventCount, 'event') + ': ' + TS.plural(imp.classes.length, 'weekly class', 'weekly classes') + ' and ' + TS.plural(imp.assessments.length, 'deadline') + '.', { tone: 'ok' });
   }
 
   function FeedPanel() {

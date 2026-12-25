@@ -84,6 +84,7 @@
             <span className="small muted">${st.connection ? 'Connected ' + T.fmtDate(st.connection.at) + ' · ' + st.classes.length + ' weekly classes · ' + st.modules.length + ' modules' : ''}</span>
             <div className="row wrap" style=${{ marginTop: '6px' }}>
               ${st.connection && st.connection.source === 'loop' && html`<button className="btn btn-secondary btn-sm" onClick=${() => A.simulateLoopChange()}><${Icon} name="RefreshCw" />Simulate a change from Loop</button>`}
+              <button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('importAgain')}><${Icon} name="CalendarDays" />Import a newer calendar file</button>
               <button className="btn btn-ghost btn-sm" onClick=${() => A.resetAll()}>Disconnect and set up again</button>
             </div>
           </div>

@@ -357,6 +357,19 @@
     ok(again(saved({ ignoredDeadlines: ['ics-4@loop.dcu.ie'] }), ...first, extra).added[0].ignored);
     eq(again(saved(), ...first, lp(5, 'Old', '20270104T170000Z')).past, 1);
   });
+  test('Choices after importing again are saved without deleting anything', () => {
+    const st = saved();
+    const c = again(st, lp(1, 'Report', '20270219T235900Z'), lp(3, 'Poster', '20270326T170000Z'), lp(4, 'Quiz sheet', '20270226T170000Z'), lp(6, 'Talk', '20270227T170000Z'));
+    const [report, poster] = c.changed, [quiz, talk] = c.added;
+    const next = { ...st, ...TS.ics.applyAgain(st, { add: [quiz], leave: [talk.id], accept: [report], decline: [poster], drop: c.missing.map((a) => a.id) }) };
+    const get = (t) => next.assessments.find((a) => a.title === t);
+    eq(next.assessments.length, 4); eq(get('Report').due, report.next.due); eq(get('Poster').due, poster.saved.due);
+    ok(get('Essay').dropped && get('Essay').notInLoop); eq(next.ignoredDeadlines.join(), 'ics-6@loop.dcu.ie');
+    const tasks = M.deriveTasks({ ...next, modules: [{ id: 'EEN1017', code: 'EEN1017', difficulty: 2, confidence: 2, topics: [] }], commitments: [], exceptions: [] }, JAN13, T.addDays(JAN13, 14)).filter((t) => t.assessmentId);
+    ok(tasks.length === 3 && !tasks.some((t) => t.title === 'Essay'), 'a dropped deadline is not planned');
+    const c2 = again(next, ...first);
+    eq(c2.back.join(), 'ics-2@loop.dcu.ie'); eq(titles(c2.added), 'Essay', 'offered again when Loop lists it again');
+  });
   test('DCU timetable activity names are understood', () => {
     const one = (title, d) => ({ uid: title, title, at: d + 'T100000', end: d + 'T120000' });
     const imp = readFile(moodle(one('EEN1017[2]OC/P1/01<20>', '20270118'), one('EEN1017[2]OC/T1/01<20>', '20270119'), one('EEN1017[2]OC/L1/01<20>', '20270120'), one('EEN1017[2]OC/E1/01<20>', '20270121')));

@@ -371,6 +371,7 @@
    *   changed:   saved, but the due date or title differs: { id, saved, next }
    *   missing:   saved and still to come, inside the dates the file covers, but not in the file
    *   unchecked: saved and still to come, but this file can't tell (outside its dates, or from another calendar)
+   *   back:      ids once marked "no longer in Loop" that the file lists again
    */
   function compare(state, events, now = Date.now()) {
     const imp = toImport(events, now, { semester: state.semester || null });
@@ -385,7 +386,7 @@
       const id = 'ics-' + (c.uid || c.title + '@' + c.at);
       incoming.set(id, deadlineFrom({ id, uid: c.uid || null, code: c.module === 'MISC' ? null : c.module, title: c.title, due: c.at, kind: workKind(c.title), unsure: true }));
     }
-    const result = { added: [], changed: [], missing: [], unchecked: [], same: 0, past: 0, classes: imp.classes.filter((c) => !c.unsure).length };
+    const result = { added: [], changed: [], missing: [], unchecked: [], back: [], same: 0, past: 0, classes: imp.classes.filter((c) => !c.unsure).length };
     const matched = new Set();
     for (const next of incoming.values()) {
       if (!ids.has(next.id)) {
@@ -395,16 +396,20 @@
       }
       const old = saved.find((a) => a.id === next.id);
       if (old.uid) matched.add(calendarOf(old.uid));
+      if (old.notInLoop) {
+        result.back.push(old.id);
+        if (old.dropped && next.due > now) { result.added.push(next); continue; }
+      }
       const declined = old.declined && old.declined.due === next.due && old.declined.title === next.title;
       const differs = old.due !== next.due || old.title !== next.title;
-      if (!differs || declined || old.status === 'submitted') result.same++;
+      if (!differs || declined || old.status === 'submitted' || old.dropped) result.same++;
       else result.changed.push({ id: old.id, saved: old, next });
     }
     // Loop exports cover a limited period, so absence only means something between the file's first and last dates.
     const times = events.map((e) => e.start);
     const from = Math.min(...times), to = Math.max(...times);
     for (const a of saved) {
-      if (incoming.has(a.id) || a.status === 'submitted' || a.due <= now || a.notInLoop) continue;
+      if (incoming.has(a.id) || a.status === 'submitted' || a.due <= now || a.notInLoop || a.dropped) continue;
       const covered = a.uid && matched.has(calendarOf(a.uid)) && a.due >= from && a.due <= to;
       (covered ? result.missing : result.unchecked).push(a);
     }
@@ -413,5 +418,34 @@
     return { ...result, modules: imp.modules, from, to };
   }
 
-  TS.ics = { checkFeedUrl, fetchFeed, parseICS, readCalendar, eventType, toImport, hasTimetable, combine, questions, settle, compare };
+  /**
+   * The saved deadlines after the student's choices. Nothing is deleted: a dropped deadline stays on its module page.
+   * choices: { add: [deadline], leave: [id], accept: [changed], decline: [changed], keep: [id], drop: [id], back: [id] }
+   */
+  function applyAgain(state, { add = [], leave = [], accept = [], decline = [], keep = [], drop = [], back = [] }) {
+    const byId = new Map((state.assessments || []).map((a) => [a.id, { ...a }]));
+    const patch = (id, p) => { if (byId.has(id)) Object.assign(byId.get(id), p); };
+    for (const id of back) patch(id, { notInLoop: false });
+    for (const { unsure, ignored, ...a } of add) byId.set(a.id, { ...(byId.get(a.id) || {}), ...a, dropped: false, notInLoop: false });
+    for (const c of accept) patch(c.id, { due: c.next.due, title: c.next.title, declined: null });
+    for (const c of decline) patch(c.id, { declined: { due: c.next.due, title: c.next.title } });
+    for (const id of keep) patch(id, { notInLoop: true });
+    for (const id of drop) patch(id, { notInLoop: true, dropped: true });
+    const added = new Set(add.map((a) => a.id));
+    const ignoredDeadlines = [...new Set([...(state.ignoredDeadlines || []), ...leave])].filter((id) => !added.has(id));
+    return { assessments: [...byId.values()], ignoredDeadlines };
+  }
+
+  /** The text of a chosen .ics file, or an error the student can act on. */
+  function readFile(file) {
+    if (file.size > 2e6) return Promise.reject(new Error('That file is larger than 2 MB, which is unusual for a timetable. Check it is the right export.'));
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result));
+      r.onerror = () => reject(new Error('The file couldn’t be read. Try exporting it again.'));
+      r.readAsText(file);
+    });
+  }
+
+  TS.ics = { checkFeedUrl, fetchFeed, parseICS, readCalendar, eventType, toImport, hasTimetable, combine, questions, settle, compare, applyAgain, readFile };
 })();

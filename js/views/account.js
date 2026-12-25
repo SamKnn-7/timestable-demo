@@ -68,8 +68,8 @@
     return html`<${TS.Dialog} title="Which plan do you want to keep?" sub="This browser and your account have different plans. The one you don’t pick is replaced, and that can’t be undone." onClose=${close}
       footer=${html`<button className="btn btn-ghost" onClick=${close}>Decide later</button>`}>
       <div className="stack">
-        <div className="panel panel-pad stack-sm"><b>In this browser</b><span className="small muted">${facts(local)}</span><div><button className="btn btn-secondary btn-sm" disabled=${busy} onClick=${() => answer('browser')}>Keep this browser’s plan</button></div></div>
-        <div className="panel panel-pad stack-sm"><b>In your account</b><span className="small muted">${facts(ac.sync.account.data)}</span><div><button className="btn btn-secondary btn-sm" disabled=${busy} onClick=${() => answer('account')}>Keep my account’s plan</button></div></div>
+        <div className="panel panel-pad stack-sm"><b>In this browser</b><span className="small muted">${facts(local)}</span><div><button className="btn btn-secondary btn-sm" data-skipfocus disabled=${busy} onClick=${() => answer('browser')}>Keep this browser’s plan</button></div></div>
+        <div className="panel panel-pad stack-sm"><b>In your account</b><span className="small muted">${facts(ac.sync.account.data)}</span><div><button className="btn btn-secondary btn-sm" data-skipfocus disabled=${busy} onClick=${() => answer('account')}>Keep my account’s plan</button></div></div>
         <${Problem} text=${error} />
       </div><//>`;
   };

@@ -16,12 +16,12 @@
 
   function TermCard({ st }) {
     if (!st.semester) return null;
-    const tw = TS.sel.teachingWeek(st, Date.now());
+    const { isBreak, taught, left } = TS.model.weekInfo(st.semester, Date.now());
     const n = st.semester.teachingWeeks;
-    return html`<div className="term" aria-label=${'Teaching week ' + tw + ' of ' + n}>
-      <div className="row-between"><span className="small" style=${{ fontWeight: 600 }}>${st.semester.label}</span><span className="xs faint mono">Week ${Math.min(tw, n)}/${n}</span></div>
-      <div className="term-weeks">${Array.from({ length: n }, (_, i) => html`<span key=${i} className=${i + 1 < tw ? 'past' : i + 1 === tw ? 'now' : ''}></span>`)}</div>
-      <span className="xs faint">${tw <= n ? TS.plural(n - tw, 'teaching week') + ' after this one' : 'Teaching has finished'}</span>
+    return html`<div className="term" aria-label=${isBreak ? 'Reading week, after teaching week ' + taught + ' of ' + n : 'Teaching week ' + taught + ' of ' + n}>
+      <div className="row-between"><span className="small" style=${{ fontWeight: 600 }}>${st.semester.label}</span><span className="xs faint mono">${isBreak ? 'Reading week' : 'Week ' + Math.min(taught, n) + '/' + n}</span></div>
+      <div className="term-weeks">${Array.from({ length: n }, (_, i) => html`<span key=${i} className=${i + 1 < taught || (isBreak && i + 1 === taught) ? 'past' : i + 1 === taught ? 'now' : ''}></span>`)}</div>
+      <span className="xs faint">${taught > n ? 'Teaching has finished' : TS.plural(left, 'teaching week') + (isBreak ? ' to go' : ' after this one')}</span>
     </div>`;
   }
 
@@ -46,7 +46,7 @@
         <header className="topbar">
           <${TS.Brand} />
           <div className="row" style=${{ gap: '6px' }}>
-            ${st.semester && html`<span className="xs faint mono">Wk ${TS.sel.teachingWeek(st, now)}</span>`}
+            ${st.semester && html`<span className="xs faint mono">${TS.model.weekInfo(st.semester, now).label.replace(/^Week/, 'Wk')}</span>`}
             <${TS.Menu} label="More" items=${[{ label: 'Explore modules', icon: 'Compass', run: () => TS.go('explore') }, { label: 'Preferences', icon: 'SlidersHorizontal', run: () => TS.go('preferences') }]} />
           </div>
         </header>

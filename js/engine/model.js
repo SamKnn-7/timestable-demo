@@ -42,6 +42,14 @@
     const first = T.dateKey(sem.week1Start);
     return calendarWeek(sem, t) - (sem.breakWeeks || []).filter((b) => b >= first && b < monday).length;
   }
+  /** Where a date sits in the semester: `taught` is the number of the latest teaching week so far. */
+  function weekInfo(sem, t) {
+    const isBreak = isBreakWeek(sem, t);
+    let d = t;
+    while (isBreakWeek(sem, d)) d = T.addDays(d, -7);
+    const taught = teachingWeek(sem, d);
+    return { isBreak, taught, left: Math.max(0, sem.teachingWeeks - taught), label: isBreak ? 'Reading week' : 'Week ' + taught };
+  }
   function weekMatches(weeks, tw) {
     if (!weeks || weeks === 'all' || tw == null) return true;
     if (Array.isArray(weeks)) return weeks.includes(tw);
@@ -184,7 +192,7 @@
       if (due <= now) continue;
       const tw = teachingWeek(state.semester, ws);
       // Reading week keeps the topic of the last teaching week.
-      const topicWeek = isBreakWeek(state.semester, ws) ? teachingWeek(state.semester, T.addDays(ws, -7)) : tw;
+      const topicWeek = state.semester ? weekInfo(state.semester, ws).taught : null;
       for (const m of mods.values()) {
         const f = effortFactor(m);
         const lectures = occ.filter((o) => o.moduleId === m.id && o.kind === 'lecture' && o.start >= ws && o.start < we);
@@ -263,7 +271,7 @@
 
   TS.model = {
     KIND_LABEL, TASK_TYPES, COMMIT_KINDS,
-    calendarWeek, teachingWeek, isBreakWeek, isClosedDay, weekMatches, weeksLabel, expandFixed, deriveTasks, syncTasks, effortFactor,
+    calendarWeek, teachingWeek, weekInfo, isBreakWeek, isClosedDay, weekMatches, weeksLabel, expandFixed, deriveTasks, syncTasks, effortFactor,
     contactMinutesPerWeek, independentTargetPerWeek, taskEstimate,
   };
 })();

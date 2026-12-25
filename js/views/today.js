@@ -200,14 +200,13 @@
     const now = TS.useNow(1000);
     const today = T.dayStart(now);
     const tomorrow = T.addDays(today, 1);
-    const tw = TS.sel.teachingWeek(st, now);
     const h = new Date(now).getHours();
     const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     const name = st.profile && st.profile.name !== 'Student' ? ', ' + st.profile.name : '';
     const left = st.sessions.filter((s) => T.sameDay(s.start, now) && s.status === 'planned' && s.end > now).length;
     return html`<div className="page">
       <header className="page-head">
-        <div><h1 className="h1">${greet}${name}</h1><p className="page-sub">${T.fmtDateLong(now)} · ${st.semester ? st.semester.label + ', week ' + tw : ''} · ${left ? TS.plural(left, 'study session') + ' left today.' : 'No more study planned today.'}</p></div>
+        <div><h1 className="h1">${greet}${name}</h1><p className="page-sub">${T.fmtDateLong(now)} · ${st.semester ? st.semester.label + ', ' + TS.model.weekInfo(st.semester, now).label.toLowerCase() : ''} · ${left ? TS.plural(left, 'study session') + ' left today.' : 'No more study planned today.'}</p></div>
         <div className="page-actions">${TS.pageActions()}</div>
       </header>
       <${ProposalBanner} />

@@ -321,6 +321,42 @@
     eq(weeksOf(rule('FREQ=WEEKLY;COUNT=3', ['EXDATE:20270118T100000']), 'lecture'), '1,3');
     eq(rule('FREQ=WEEKLY;BYDAY=MO,WE').classes.map((c) => c.day).join(), '0,2');
   });
+  /* Importing again. `saved` is what setup would have stored from the first file. */
+  const lp = (uid, title, at) => ({ uid: uid + '@loop.dcu.ie', title: title + ' is due', at });
+  const first = [lp(1, 'Report', '20270212T235900Z'), lp(2, 'Essay', '20270305T170000Z'), lp(3, 'Poster', '20270319T170000Z')];
+  const saved = (extra = {}) => ({ semester: TS.dcuCalendar.datesFor(JAN13), classes: [], assessments: TS.ics.settle(readFile(moodle(...first))).assessments, ...extra });
+  const again = (state, ...events) => TS.ics.compare(state, TS.ics.parseICS(moodle(...events)), JAN13);
+  const titles = (list) => list.map((x) => (x.saved || x).title).join();
+  test('The same file twice adds and changes nothing', () => {
+    const c = again(saved(), ...first);
+    eq(c.same, 3); eq([c.added, c.changed, c.missing, c.unchecked].map((x) => x.length).join(), '0,0,0,0');
+  });
+  test('A moved due date is a proposed change, not a second deadline', () => {
+    const st = saved(), before = JSON.stringify(st);
+    const c = again(st, lp(1, 'Report', '20270219T235900Z'), first[1], first[2]);
+    eq(c.added.length, 0); eq(c.changed.length, 1);
+    eq(T.fmtWhen(c.changed[0].saved.due, JAN13), 'Fri 12 Feb, 23:59'); eq(T.fmtWhen(c.changed[0].next.due, JAN13), 'Fri 19 Feb, 23:59');
+    eq(JSON.stringify(st), before, 'comparing changes nothing');
+    st.assessments[0].declined = { due: c.changed[0].next.due, title: 'Report' };
+    eq(again(st, lp(1, 'Report', '20270219T235900Z'), first[1], first[2]).changed.length, 0, 'a kept date is not asked about twice');
+    eq(again(st, lp(1, 'Report', '20270220T235900Z'), first[1], first[2]).changed.length, 1, 'a newer date is');
+  });
+  test('Missing deadlines are only reported when the file covers their date', () => {
+    const gone = again(saved(), first[0], first[2]);
+    eq(titles(gone.missing), 'Essay'); eq(gone.unchecked.length, 0);
+    const short = again(saved(), first[0]);
+    eq(short.missing.length, 0); eq(titles(short.unchecked), 'Essay,Poster');
+    const other = again(saved(), { uid: 'x@elsewhere.ie', title: 'EEN1017 Lecture', at: '20270118T100000', end: '20270118T110000' }, { uid: 'y@elsewhere.ie', title: 'EEN1017 Lecture', at: '20270405T100000', end: '20270405T110000' });
+    eq(other.missing.length, 0, 'another calendar says nothing about Loop'); eq(other.unchecked.length, 3);
+    const st = saved(); st.assessments[1].notInLoop = true;
+    eq(again(st, first[0], first[2]).missing.length, 0, 'not asked twice');
+  });
+  test('New deadlines are listed, and ones left out before are marked', () => {
+    const extra = lp(4, 'Quiz sheet', '20270226T170000Z');
+    eq(titles(again(saved(), ...first, extra).added), 'Quiz sheet');
+    ok(again(saved({ ignoredDeadlines: ['ics-4@loop.dcu.ie'] }), ...first, extra).added[0].ignored);
+    eq(again(saved(), ...first, lp(5, 'Old', '20270104T170000Z')).past, 1);
+  });
   test('DCU timetable activity names are understood', () => {
     const one = (title, d) => ({ uid: title, title, at: d + 'T100000', end: d + 'T120000' });
     const imp = readFile(moodle(one('EEN1017[2]OC/P1/01<20>', '20270118'), one('EEN1017[2]OC/T1/01<20>', '20270119'), one('EEN1017[2]OC/L1/01<20>', '20270120'), one('EEN1017[2]OC/E1/01<20>', '20270121')));

@@ -362,5 +362,56 @@
     return { ...imp, classes, assessments, modules: imp.modules.filter((m) => m.code !== 'MISC' || used.has('MISC')) };
   }
 
-  TS.ics = { checkFeedUrl, fetchFeed, parseICS, readCalendar, eventType, toImport, hasTimetable, combine, questions, settle };
+  /* ---- Importing again ---- */
+  /** The calendar an event came from: "loop.dcu.ie" in "123@loop.dcu.ie". */
+  const calendarOf = (uid) => { const id = String(uid).split('#')[0]; return id.includes('@') ? id.split('@').pop().toLowerCase() : ''; };
+  /**
+   * Compare a newer file with the saved deadlines. Matches by UID and changes nothing itself.
+   *   added:     not saved yet. `ignored` marks one the student left out before, `unsure` one the file doesn't explain.
+   *   changed:   saved, but the due date or title differs: { id, saved, next }
+   *   missing:   saved and still to come, inside the dates the file covers, but not in the file
+   *   unchecked: saved and still to come, but this file can't tell (outside its dates, or from another calendar)
+   */
+  function compare(state, events, now = Date.now()) {
+    const imp = toImport(events, now, { semester: state.semester || null });
+    const saved = (state.assessments || []).filter((a) => a.source === 'file');
+    const ids = new Set(saved.map((a) => a.id));
+    const classIds = new Set((state.classes || []).map((c) => c.id));
+    const ignored = new Set(state.ignoredDeadlines || []);
+    const incoming = new Map(imp.assessments.map((a) => [a.id, a]));
+    // A timed event the file leaves unclear may be a deadline the student already confirmed.
+    for (const c of imp.classes) {
+      if (!c.unsure || classIds.has(c.id)) continue;
+      const id = 'ics-' + (c.uid || c.title + '@' + c.at);
+      incoming.set(id, deadlineFrom({ id, uid: c.uid || null, code: c.module === 'MISC' ? null : c.module, title: c.title, due: c.at, kind: workKind(c.title), unsure: true }));
+    }
+    const result = { added: [], changed: [], missing: [], unchecked: [], same: 0, past: 0, classes: imp.classes.filter((c) => !c.unsure).length };
+    const matched = new Set();
+    for (const next of incoming.values()) {
+      if (!ids.has(next.id)) {
+        if (next.due <= now) result.past++;
+        else result.added.push({ ...next, ...(ignored.has(next.id) ? { ignored: true } : {}) });
+        continue;
+      }
+      const old = saved.find((a) => a.id === next.id);
+      if (old.uid) matched.add(calendarOf(old.uid));
+      const declined = old.declined && old.declined.due === next.due && old.declined.title === next.title;
+      const differs = old.due !== next.due || old.title !== next.title;
+      if (!differs || declined || old.status === 'submitted') result.same++;
+      else result.changed.push({ id: old.id, saved: old, next });
+    }
+    // Loop exports cover a limited period, so absence only means something between the file's first and last dates.
+    const times = events.map((e) => e.start);
+    const from = Math.min(...times), to = Math.max(...times);
+    for (const a of saved) {
+      if (incoming.has(a.id) || a.status === 'submitted' || a.due <= now || a.notInLoop) continue;
+      const covered = a.uid && matched.has(calendarOf(a.uid)) && a.due >= from && a.due <= to;
+      (covered ? result.missing : result.unchecked).push(a);
+    }
+    const byDue = (a, b) => (a.due || a.next.due) - (b.due || b.next.due);
+    for (const k of ['added', 'changed', 'missing', 'unchecked']) result[k].sort(byDue);
+    return { ...result, modules: imp.modules, from, to };
+  }
+
+  TS.ics = { checkFeedUrl, fetchFeed, parseICS, readCalendar, eventType, toImport, hasTimetable, combine, questions, settle, compare };
 })();

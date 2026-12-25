@@ -21,8 +21,8 @@ To restart the demo, use **Demo → Start setup again** (top of Today/Week) or *
 5. **Build my plan**: real counts from the engine, plus anything that can't fit.
 6. In Today or Week, choose **Demo → Loop pushes a lab time change**. The proposal moves only what is
    affected, and flags any clash with your commitments.
-7. Drag a hatched study block in Week to move and pin it; open any block to see why it is there.
-8. Insights shows the Week Dial. Selecting a segment highlights where that time sits in the week.
+7. Drag an outlined study block in Week to move and pin it; open any block to see why it is there.
+8. Insights shows where the week’s hours go. Select a module to see its classes and study.
 
 The second sample course (Computer Science, Year 2) and the calendar-file path
 (`samples/sample-timetable.ics`) show the same flow with different data.

@@ -261,6 +261,7 @@
         case 'task': return TS.TaskSheet ? html`<${TS.TaskSheet} key=${ov.key} ...${P} />` : null;
         case 'importAgain': return TS.ImportAgainSheet ? html`<${TS.ImportAgainSheet} key=${ov.key} ...${P} />` : null;
         case 'upgrade': return TS.UpgradeDialog ? html`<${TS.UpgradeDialog} key=${ov.key} ...${P} />` : null;
+        case 'setupAgain': return html`<${TS.SetupAgainDialog} key=${ov.key} />`;
         case 'shareResults': return html`<${TS.ShareResultsDialog} key=${ov.key} />`;
         default: return null;
       }

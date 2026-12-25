@@ -90,7 +90,7 @@
             <div className="row wrap" style=${{ marginTop: '6px' }}>
               ${st.connection && st.connection.source === 'loop' && html`<button className="btn btn-secondary btn-sm" onClick=${() => A.simulateLoopChange()}><${Icon} name="RefreshCw" />Simulate a change from Loop</button>`}
               <button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('importAgain')}><${Icon} name="CalendarDays" />Import a newer calendar file</button>
-              <button className="btn btn-ghost btn-sm" onClick=${() => A.resetAll()}>Disconnect and set up again</button>
+              <button className="btn btn-ghost btn-sm" onClick=${() => TS.openOverlay('setupAgain')}>Disconnect and set up again</button>
             </div>
           </div>
           ${st.exceptions.length > 0 && html`<div className="stack-sm"><span className="small" style=${{ fontWeight: 600 }}>One-off changes</span>${st.exceptions.map((e) => html`<div key=${e.key} className="row-between small"><span>${e.type === 'cancel' ? 'Cancelled' : 'Moved'}: <span className="mono">${e.key.split('@')[0].replace(/^c\d+-/, '').toUpperCase()}</span> on ${e.key.split('@')[1]}${e.type === 'move' ? ' → ' + T.fmtDate(e.start) + ' ' + T.fmtRange(e.start, e.end) : ''}</span><button className="btn btn-ghost btn-sm" onClick=${() => A.restoreOccurrence(e.key)}>Undo</button></div>`)}</div>`}
@@ -109,6 +109,13 @@
       </div>
     </div>`;
   }
+
+  /** Setting up again starts from nothing, so ask first. */
+  TS.SetupAgainDialog = () => html`<${TS.Dialog} title="Delete your plan and set up again?" onClose=${TS.closeOverlay}
+    footer=${html`<button className="btn btn-ghost" data-autofocus onClick=${TS.closeOverlay}>Keep my plan</button><button className="btn btn-danger" onClick=${() => { TS.closeOverlay(); A.resetAll(); }}>Delete and set up again</button>`}>
+    <p>This deletes your timetable, tasks, check-ins and preferences from this browser. It can’t be undone.</p>
+    <p className="small muted">To keep a copy, close this and choose “Export my data” first. If your timetable has only changed, “Import a newer calendar file” updates it without starting again.</p>
+  <//>`;
 
   TS.PrefsView = PrefsView;
 })();

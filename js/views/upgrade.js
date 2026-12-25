@@ -21,9 +21,9 @@
       return html`<${TS.Dialog} title=${'Upgrade ' + TS.brand.name} onClose=${TS.closeOverlay}
         footer=${html`<button className="btn btn-ghost" onClick=${TS.closeOverlay}>Not now</button><button className="btn btn-primary" onClick=${() => { A.clickUpgrade(); setClicked(true); }}>Upgrade for ${TS.priceLabel()}</button>`}>
         <${Placeholder} />
-        <p><span className="display" style=${{ fontSize: '28px' }}>${TS.pricing.price || '€?'}</span> <span className="muted">a ${TS.pricing.per}</span></p>
-        <div className="stack-sm"><span className="field-label">Ideas we’re considering for a paid plan</span>
-          ${TS.pricing.ideas.map((x) => html`<div key=${x} className="row" style=${{ gap: '8px' }}><${Icon} name="Lightbulb" size=${14} /><span>${x}</span></div>`)}</div>
+        <p className="price"><b>${TS.pricing.price || '€?'}</b> a ${TS.pricing.per}</p>
+        <div><h3 className="panel-title">Ideas we’re considering for a paid plan</h3>
+          <ul className="rows">${TS.pricing.ideas.map((x) => html`<li key=${x}>${x}</li>`)}</ul></div>
       <//>`;
     }
 

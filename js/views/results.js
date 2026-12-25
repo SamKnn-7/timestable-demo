@@ -1,7 +1,7 @@
 /* "Share my test results": the student reads the whole file, then sends it themselves. */
 (() => {
   const TS = window.TS;
-  const { html, Icon, useState } = TS;
+  const { html, useState } = TS;
 
   function ShareResultsDialog() {
     // Made once, so the text on screen is the text that is sent.
@@ -13,13 +13,13 @@
       catch (e) { if (e.name !== 'AbortError') TS.toast('Sharing didn’t work here. Download the file and send it instead.', { tone: 'warn' }); }
     };
     const download = () => { TS.downloadText(file, 'text/plain'); TS.toast('Saved as ' + file.filename + '. Nothing has been sent yet.', { tone: 'ok' }); };
-    return html`<${TS.Dialog} title="Share my test results" sub="Nothing is sent until you send it." onClose=${TS.closeOverlay} icon="FileText"
+    return html`<${TS.Dialog} title="Share my test results" sub="Nothing is sent until you send it." onClose=${TS.closeOverlay}
       footer=${html`<button className=${'btn ' + (canShare ? 'btn-secondary' : 'btn-primary')} onClick=${download}>Download file</button>
         ${canShare && html`<button className="btn btn-primary" onClick=${share}>Share file</button>`}`}>
       <div className="stack">
         <p className="small muted">This is everything in the file. It has no name, modules, deadlines or notes.</p>
         <pre className="codebox" style=${{ whiteSpace: 'pre-wrap', maxHeight: 'none' }} tabIndex="0" aria-label="What is in the file">${file.text}</pre>
-        <div className="notice"><${Icon} name="Info" /><div>${canShare ? 'Share or download the file' : 'Download the file'}, then send it to the person who asked you to test ${TS.brand.name}.</div></div>
+        <p className="small">${canShare ? 'Share or download the file' : 'Download the file'}, then send it to the person who asked you to test ${TS.brand.name}.</p>
       </div>
     <//>`;
   }

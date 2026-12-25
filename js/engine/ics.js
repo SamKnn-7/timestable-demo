@@ -232,7 +232,7 @@
     // Some calendars give every date in a series the same UID. Those need the date as well, or all but one would be lost.
     const uidDates = new Map();
     for (const e of events) if (e.uid) uidDates.set(e.uid, (uidDates.get(e.uid) || new Set()).add(e.start));
-    const uidOf = (e) => (e.uid && uidDates.get(e.uid).size > 1 ? e.uid + '@' + T.dateKey(e.start) : e.uid);
+    const uidOf = (e) => (e.uid && uidDates.get(e.uid).size > 1 ? e.uid + '#' + T.dateKey(e.start) : e.uid);
     const timed = [];
     for (const e of events) {
       const type = eventType(e);

@@ -38,6 +38,7 @@
   const commit = (st, plan) => ({ ...st, tasks: plan.tasks, sessions: plan.sessions });
 
   /* ---------- time ---------- */
+  const d27 = (m, d, hhmm = '00:00') => T.at(new Date(2027, m - 1, d).getTime(), hhmm);
   test('weekStart returns the Monday at 00:00', () => { const d = new Date(WS); eq(d.getDay(), 1); eq(d.getHours(), 0); });
   test('addDays keeps wall-clock time across the October DST change', () => {
     const before = T.at(new Date(2026, 9, 24).getTime(), '10:00');
@@ -306,6 +307,37 @@
     eq(TS.ics.combine({ ...table, assessments: file.assessments }, table).assessments.length, 2, 'fetching the timetable again keeps the file\u2019s deadlines');
     eq(TS.ics.combine(table, { ...table, originDetail: 'new' }).originDetail, 'new', 'a second timetable replaces the first');
   });
+  /* A class event for each listed week, counting calendar weeks from 11 January. */
+  const inWeeks = (title, weeks, day = 0) => weeks.map((w) => { const d = T.dateKey(T.addDays(d27(1, 11), (w - 1) * 7 + day)).replace(/-/g, ''); return { uid: title + w, title, at: d + 'T100000', end: d + 'T110000' }; });
+  const weeksOf = (imp, title) => { const c = imp.classes.find((x) => x.kind === title); return Array.isArray(c.weeks) ? c.weeks.join() : c.weeks; };
+  test('A class keeps the weeks it actually runs', () => {
+    const imp = readFile(moodle(...inWeeks('Lecture', [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]), ...inWeeks('Lab', [2, 3, 4], 1), ...inWeeks('Tutorial', [1, 3, 5, 8, 10, 12], 2)));
+    eq(weeksOf(imp, 'lecture'), 'all'); eq(weeksOf(imp, 'lab'), '2,3,4'); eq(weeksOf(imp, 'tutorial'), 'odd', 'alternate weeks across reading week');
+    ok(!imp.flags.some((f) => ['one-week', 'short-file', 'outside'].includes(f.id)));
+  });
+  test('Repeating classes follow their end date, skipped dates and days', () => {
+    const rule = (r, more = []) => readFile(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:r', 'SUMMARY:EEN1017 Lecture', 'DTSTART:20270111T100000', 'DTEND:20270111T110000', 'RRULE:' + r, ...more, 'END:VEVENT', 'END:VCALENDAR'].join('\n'));
+    eq(weeksOf(rule('FREQ=WEEKLY'), 'lecture'), 'all'); eq(weeksOf(rule('FREQ=WEEKLY;UNTIL=20270125T235959'), 'lecture'), '1,2,3');
+    eq(weeksOf(rule('FREQ=WEEKLY;COUNT=3', ['EXDATE:20270118T100000']), 'lecture'), '1,3');
+    eq(rule('FREQ=WEEKLY;BYDAY=MO,WE').classes.map((c) => c.day).join(), '0,2');
+  });
+  test('DCU timetable activity names are understood', () => {
+    const one = (title, d) => ({ uid: title, title, at: d + 'T100000', end: d + 'T120000' });
+    const imp = readFile(moodle(one('EEN1017[2]OC/P1/01<20>', '20270118'), one('EEN1017[2]OC/T1/01<20>', '20270119'), one('EEN1017[2]OC/L1/01<20>', '20270120'), one('EEN1017[2]OC/E1/01<20>', '20270121')));
+    eq(imp.classes.map((c) => c.kind).join(), 'lab,tutorial,lecture'); ok(!imp.classes.some((c) => c.unsure));
+    eq(imp.assessments.map((a) => a.title + '/' + a.kind).join(), 'Class test/quiz'); eq(imp.modules[0].name, 'EEN1017');
+  });
+  test('Dates that share one UID are all kept', () => {
+    const imp = readFile(moodle({ uid: 's', title: 'EEG1010[2]OC/E2/01', at: '20270218T100000', end: '20270218T110000' }, { uid: 's', title: 'EEG1010[2]OC/E2/01', at: '20270311T100000', end: '20270311T110000' }));
+    eq(imp.assessments.length, 2); eq(new Set(imp.assessments.map((a) => a.id)).size, 2);
+  });
+  test('Short and out-of-date files say so', () => {
+    const one = readFile(moodle(...inWeeks('Lecture', [2]), ...inWeeks('Lab', [2], 1)));
+    eq(weeksOf(one, 'lab'), 'all'); ok(one.flags.some((f) => f.id === 'one-week'));
+    ok(readFile(moodle(...inWeeks('Lecture', [1, 2, 3, 4]))).flags.some((f) => f.id === 'short-file' && /week 4/.test(f.message)));
+    const old = readFile(moodle(...inWeeks('Lecture', [-14, -13])));
+    eq(old.classes.length, 0); ok(old.flags.some((f) => f.id === 'outside'));
+  });
   test('An alarm inside an event does not change the event', () => {
     const ev = TS.ics.parseICS(moodle({ at: '20270212T235900Z' }).replace('END:VEVENT', 'BEGIN:VALARM\r\nDESCRIPTION:Reminder\r\nDURATION:PT15M\r\nEND:VALARM\r\nEND:VEVENT'));
     eq(ev.length, 1); eq(ev[0].description, ''); eq(ev[0].end, ev[0].start);
@@ -373,7 +405,6 @@
   test('Week labels read like the official timetable', () => { eq(M.weeksLabel([2, 3, 4, 5, 6, 7, 9, 10, 11, 12]), 'Weeks 2\u20137, 9\u201312'); eq(M.weeksLabel([12]), 'Week 12'); });
 
   /* ---------- Semester 2 calendar: reading week and closed days ---------- */
-  const d27 = (m, d, hhmm = '00:00') => T.at(new Date(2027, m - 1, d).getTime(), hhmm);
   const SEM2 = TS.dcuCalendar.datesFor(d27(1, 13));
   const daily = (weeks) => [0, 1, 2, 3, 4].map((day) => ({ id: 'd' + day, moduleId: 'EEN1022', kind: 'lecture', day, start: '10:00', end: '11:00', weeks }));
   const sem2State = (extra = {}) => baseState({ semester: SEM2, classes: daily('all'), assessments: [], ...extra });

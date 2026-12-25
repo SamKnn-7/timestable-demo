@@ -120,6 +120,7 @@
       else if (key === 'DESCRIPTION') cur.description = unescape(value).slice(0, 1000);
       else if (key === 'CATEGORIES') cur.categories = unescape(value).slice(0, 200);
       else if (key === 'STATUS') cur.cancelled = /^cancelled$/i.test(value.trim());
+      else if (key === 'EXDATE') cur.exdates = [...(cur.exdates || []), ...value.split(',').map((x) => parseDate(x, params))].slice(0, 500);
       else if (key === 'RRULE') cur.rrule = Object.fromEntries(value.split(';').map((x) => x.split('=')));
     }
     for (const e of events) {
@@ -149,7 +150,12 @@
     const spaced = (e.summary || '').match(CODE_RE); // "CA 116"
     return spaced ? spaced[1] + spaced[2] : onlyCode(e.description);
   }
+  /** DCU's timetable names activities like EEN1017[2]OC/P1/01<20, 22>: P is a lab, T a tutorial, E a test, L a lecture. */
+  const ACTIVITY = /(?:\[\d\])?\s*\bOC\/([A-Z])\d*(?:\/\d+)*(?:\s*<[^>]*>)?/;
+  const activity = (s) => (String(s || '').match(ACTIVITY) || [])[1];
   function kindFrom(text) {
+    const known = { P: 'lab', T: 'tutorial', L: 'lecture' }[activity(text)];
+    if (known) return known;
     const s = text.toLowerCase();
     if (/\b(lab|practical|prac)\b/.test(s)) return 'lab';
     if (/\b(tut|tutorial|seminar|workshop)\b/.test(s)) return 'tutorial';
@@ -168,12 +174,47 @@
     if (word === 'opens' || word === 'closes') return word;
     if (word || /\b(deadline|submission)\b/i.test(s)) return 'due';
     const length = e.end - e.start;
+    if (activity(s)) return length <= 0 ? 'unsure' : activity(s) === 'E' ? 'quiz' : 'class';
     if (QUIZ.test(s) && !e.rrule) return length > LONG ? 'closes' : 'quiz';
     if (length > 0 && (e.rrule || CLASS.test(s))) return 'class';
     return 'unsure';
   }
-  const baseTitle = (s) => String(s || '').replace(ENDING, '').trim();
+  const baseTitle = (s) => (activity(s) === 'E' ? 'Class test' : String(s || '').replace(ENDING, '').trim());
   const workKind = (s) => (QUIZ.test(s) ? 'quiz' : /\bproject\b/i.test(s) ? 'project' : /\blab (report|portfolio)\b/i.test(s) ? 'lab-report' : 'assignment');
+
+  const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  /** Every start of a weekly repeating event up to `limit`. Other kinds of repeat are read as a single date. */
+  function startsOf(e, limit) {
+    const rule = e.rrule;
+    if (!rule || rule.FREQ !== 'WEEKLY') return [e.start];
+    const step = Math.max(1, Math.floor(+rule.INTERVAL) || 1);
+    const count = +rule.COUNT || Infinity;
+    const until = rule.UNTIL ? parseDate(rule.UNTIL) : null;
+    const end = until == null ? limit : Math.min(limit, /T/.test(rule.UNTIL) ? until + 1 : T.addDays(until, 1));
+    const listed = (rule.BYDAY || '').split(',').map((d) => BYDAY.indexOf(d)).filter((d) => d >= 0).sort();
+    const days = listed.length ? listed : [T.weekday(e.start)];
+    const skip = new Set(e.exdates || []);
+    const out = [];
+    let n = 0;
+    for (let ws = T.weekStart(e.start), i = 0; ws < end && n < count && i < 60; ws = T.addDays(ws, 7 * step), i++) {
+      for (const d of days) {
+        const t = T.at(T.addDays(ws, d), T.hm(e.start));
+        if (t < e.start || t >= end || n >= count) continue;
+        n++; // skipped dates still use up the count
+        if (!skip.has(t)) out.push(t);
+      }
+    }
+    return out;
+  }
+  /** 'all', 'odd', 'even' or the exact list of teaching weeks. */
+  function weeksFrom(list, total) {
+    const every = Array.from({ length: total }, (_, i) => i + 1);
+    const same = (x) => x.length === list.length && x.every((w, i) => w === list[i]);
+    if (same(every)) return 'all';
+    if (same(every.filter((w) => w % 2 === 1))) return 'odd';
+    if (same(every.filter((w) => w % 2 === 0))) return 'even';
+    return list;
+  }
 
   const deadlineFrom = ({ code, ...d }) => ({ ...d, moduleId: code || 'MISC', taskType: null, weight: null, effortHours: null, status: 'open', source: 'file' });
 
@@ -188,17 +229,22 @@
     const slot = (e) => [e.summary, T.weekday(e.start), T.hm(e.start), T.hm(e.end)].join('|');
     const seen = new Map();
     for (const e of events) seen.set(slot(e), (seen.get(slot(e)) || new Set()).add(T.dateKey(e.start)));
+    // Some calendars give every date in a series the same UID. Those need the date as well, or all but one would be lost.
+    const uidDates = new Map();
+    for (const e of events) if (e.uid) uidDates.set(e.uid, (uidDates.get(e.uid) || new Set()).add(e.start));
+    const uidOf = (e) => (e.uid && uidDates.get(e.uid).size > 1 ? e.uid + '@' + T.dateKey(e.start) : e.uid);
     const timed = [];
     for (const e of events) {
       const type = eventType(e);
       const isTimed = e.end > e.start;
-      if (isTimed && (type === 'class' || type === 'unsure')) { timed.push({ ...e, unsure: type === 'unsure' && seen.get(slot(e)).size === 1 }); continue; }
+      if (isTimed && (type === 'class' || type === 'unsure')) { timed.push({ ...e, uid: uidOf(e), unsure: type === 'unsure' && seen.get(slot(e)).size === 1 }); continue; }
       const title = baseTitle(e.summary) || 'Untitled deadline';
       const code = moduleCode(e);
       if (type === 'opens') { openings.push({ title, code, at: e.start }); continue; }
-      const id = 'ics-' + (e.uid || e.summary + '@' + e.start);
+      const uid = uidOf(e);
+      const id = 'ics-' + (uid || e.summary + '@' + e.start);
       const due = isTimed && type !== 'quiz' ? e.end : e.start; // a test needs the study done before it starts
-      deadlines.set(id, { id, uid: e.uid, code, title, due, kind: workKind(title), ...(type === 'unsure' ? { unsure: true } : {}) });
+      deadlines.set(id, { id, uid, code, title, due, kind: workKind(title), ...(type === 'unsure' ? { unsure: true } : {}) });
     }
     const loose = [];
     for (const o of openings) {
@@ -206,40 +252,49 @@
       if (match) match.opens = o.at; else loose.push(o);
     }
     if (loose.length) flags.push({ type: 'info', id: 'openings', message: 'Opening dates aren’t deadlines, so ' + (loose.length === 1 ? 'this was' : 'these were') + ' left out: ' + loose.slice(0, 5).map((o) => o.title).join(', ') + (loose.length > 5 ? ' and ' + (loose.length - 5) + ' more' : '') + '.' });
-    for (const e of timed) {
-      const code = moduleCode(e);
-      const day = T.weekday(e.start);
-      const start = T.hm(e.start);
-      const end = T.hm(e.end);
-      if (e.end - e.start > LONG) { skipped++; continue; }
-      const key = [code || e.summary, day, start, end].join('|');
-      if (!groups.has(key)) groups.set(key, { code, summary: e.summary || 'Untitled', day, start, end, room: e.location || null, dates: [], rrule: e.rrule || null, unsure: e.unsure, uid: e.uid, at: e.start, kind: kindFrom((e.summary || '') + ' ' + (e.description || '')) });
-      groups.get(key).dates.push(e.start);
-    }
     const first = (timed.length ? timed : events).reduce((min, e) => Math.min(min, e.start), Infinity);
     const week1Start = T.weekStart(first);
     const weeksSince = Math.floor(T.daysBetween(week1Start, T.weekStart(now)) / 7) + 1;
     const semester = known || { label: 'Semester', week1Start: weeksSince >= 1 && weeksSince <= 15 ? week1Start : T.addDays(T.weekStart(now), -8 * 7), teachingWeeks: 12 };
+    // Weeks are counted in the known semester, or from the file's own first week when that is all there is.
+    const counted = known || { week1Start, teachingWeeks: 12 };
+    const limit = T.addDays(TS.model.teachingWeekStart(counted, counted.teachingWeeks), 7);
+    for (const e of timed) {
+      if (e.end - e.start > LONG) { skipped++; continue; }
+      const code = moduleCode(e);
+      const start = T.hm(e.start);
+      const end = T.hm(e.end);
+      for (const at of startsOf(e, limit)) {
+        const day = T.weekday(at);
+        const key = [code || e.summary, day, start, end].join('|');
+        if (!groups.has(key)) groups.set(key, { code, summary: e.summary || 'Untitled', day, start, end, room: e.location || null, weeks: new Set(), unsure: e.unsure, uid: e.uid, at, kind: kindFrom((e.summary || '') + ' ' + (e.description || '')) });
+        const tw = TS.model.teachingWeek(counted, at);
+        if (tw >= 1 && tw <= counted.teachingWeeks) groups.get(key).weeks.add(tw);
+      }
+    }
+    const sure = [...groups.values()].filter((g) => !g.unsure && g.weeks.size);
+    const covered = new Set(sure.flatMap((g) => [...g.weeks]));
+    // A one-week export shows the pattern, not the dates, so each class is taken to run every week.
+    const oneWeek = covered.size === 1 && !timed.some((e) => e.rrule);
+    const last = Math.max(0, ...covered);
+    if (oneWeek) flags.push({ type: 'info', id: 'one-week', message: 'This file only covers one week, so every class was set to run every week. For the exact weeks, export the whole semester.' });
+    else if (last && last < counted.teachingWeeks - 1) flags.push({ type: 'info', id: 'short-file', message: 'The classes in this file stop in teaching week ' + last + '. If yours carry on, export the whole semester and upload that.' });
+    const outside = [...groups.values()].filter((g) => !g.weeks.size);
+    if (outside.length) flags.push({ type: 'info', id: 'outside', message: TS.plural(outside.length, 'class', 'classes') + ' in this file ' + (outside.length === 1 ? 'has' : 'have') + ' no dates in the teaching weeks of ' + (known ? semester.label : 'this semester') + ', so ' + (outside.length === 1 ? 'it was' : 'they were') + ' left out.' });
 
     const modules = new Map();
     const addModule = (code, name) => { if (!modules.has(code)) modules.set(code, { code, name: name || code, ects: 5, lecturer: null, hue: null, pageStatus: 'none' }); };
     const classes = [];
     let i = 0;
     for (const g of groups.values()) {
+      if (!g.weeks.size) continue;
       const code = g.code || 'MISC';
       if (!modules.has(code)) {
-        const name = g.code ? g.summary.replace(CODE_RE, '').replace(/\b(lecture|lab|practical|tutorial|tut|seminar)\b/gi, '').replace(/[-–:|()]+/g, ' ').replace(/\s+/g, ' ').trim() : 'Other classes';
+        const name = g.code ? g.summary.replace(CODE_RE, '').replace(ACTIVITY, '').replace(/\b(lecture|lab|practical|tutorial|tut|seminar)\b/gi, '').replace(/[-–:|()]+/g, ' ').replace(/\s+/g, ' ').trim() : 'Other classes';
         addModule(code, name);
       }
-      let weeks = 'all';
-      const interval = g.rrule && +g.rrule.INTERVAL;
-      const sorted = g.dates.slice().sort((a, b) => a - b);
-      const gaps = sorted.slice(1).map((d, k) => Math.round(T.daysBetween(sorted[k], d) / 7));
-      const alt = interval === 2 || (gaps.length >= 2 && gaps.every((x) => x === 2));
-      if (alt) {
-        const tw = TS.model.teachingWeek(semester, sorted[0]);
-        weeks = tw % 2 === 1 ? 'odd' : 'even';
-      }
+      const weeks = oneWeek && !g.unsure ? 'all' : weeksFrom([...g.weeks].sort((a, b) => a - b), counted.teachingWeeks);
+      const alt = weeks === 'odd' || weeks === 'even';
       const id = g.unsure ? 'ics-one-' + (g.uid || g.summary + '@' + g.at) : 'ics' + ++i + '-' + code.toLowerCase();
       const c = { id, module: code, kind: g.kind, day: g.day, start: g.start, end: g.end, room: g.room, weeks, ...(g.unsure ? { unsure: true, title: g.summary, uid: g.uid, at: g.at } : {}) };
       if (g.unsure) { /* the review step asks about this one */ }

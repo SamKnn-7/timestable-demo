@@ -8,7 +8,7 @@ deadlines and personal commitments into a weekly study plan, and keeps it workin
 - **Easiest:** open `index.html` in a browser (needs internet for fonts and the React/htm/Lucide CDN scripts).
 - **Recommended:** serve the folder so the sample calendar feed can be fetched:
   `python -m http.server 5173`, then open http://localhost:5173
-- **Tests:** open `tests.html` (40 checks on the scheduling engine, dates, ICS import, analytics and the published ECE2 timetable).
+- **Tests:** open `tests.html` (41 checks on the scheduling engine, dates, ICS import, analytics and the published ECE2 timetable).
 
 To restart the demo, use **Demo → Start setup again** (top of Today/Week) or **Preferences → Delete everything**.
 

@@ -258,6 +258,7 @@
         case 'addTask': return html`<${AddTaskDialog} key=${ov.key} ...${P} />`;
         case 'unavailable': return html`<${UnavailableDialog} key=${ov.key} ...${P} />`;
         case 'task': return TS.TaskSheet ? html`<${TS.TaskSheet} key=${ov.key} ...${P} />` : null;
+        case 'importAgain': return TS.ImportAgainSheet ? html`<${TS.ImportAgainSheet} key=${ov.key} ...${P} />` : null;
         default: return null;
       }
     }

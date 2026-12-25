@@ -92,6 +92,15 @@
     return diff;
   }
 
+  const nextHue = (used, i) => HUES.find((h) => !used.has(h)) || HUES[i % HUES.length];
+  /** An imported module as it is saved. */
+  const savedModule = (m, hue, r = {}, include = true) => ({
+    id: m.code, code: m.code, name: m.name, ects: m.ects || 5, lecturer: m.lecturer || null, hue,
+    difficulty: r.difficulty || 2, confidence: r.confidence || 2, include,
+    topics: m.topics || [], lab: m.lab || null, labChecklist: m.labChecklist || null, tutorialPrep: m.tutorialPrep || 0,
+    pageStatus: m.pageStatus || 'none', pageNote: m.pageNote || null, resources: m.resources || [], notes: '',
+  });
+
   /* ---------- Actions ---------- */
   const A = {
     setTheme(theme) { store.set((d) => { d.ui.theme = theme; }); applyTheme(theme); },
@@ -113,15 +122,9 @@
       const used = new Set();
       const modules = imp.modules.map((m, i) => {
         let hue = m.hue;
-        if (hue == null || used.has(hue)) hue = HUES.find((h) => !used.has(h)) || HUES[i % HUES.length];
+        if (hue == null || used.has(hue)) hue = nextHue(used, i);
         used.add(hue);
-        const r = su.ratings[m.code] || {};
-        return {
-          id: m.code, code: m.code, name: m.name, ects: m.ects || 5, lecturer: m.lecturer || null, hue,
-          difficulty: r.difficulty || 2, confidence: r.confidence || 2, include: !su.excludedModules.includes(m.code),
-          topics: m.topics || [], lab: m.lab || null, labChecklist: m.labChecklist || null, tutorialPrep: m.tutorialPrep || 0,
-          pageStatus: m.pageStatus || 'none', pageNote: m.pageNote || null, resources: m.resources || [], notes: '',
-        };
+        return savedModule(m, hue, su.ratings[m.code], !su.excludedModules.includes(m.code));
       });
       const classes = imp.classes.map((c) => {
         let out = { id: c.id, moduleId: c.module, kind: c.kind, day: c.day, start: c.start, end: c.end, room: c.room || null, weeks: c.weeks || 'all', include: !su.excludedClasses.includes(c.id) };
@@ -133,12 +136,15 @@
         return out;
       });
       const assessments = (imp.assessments || []).map((a) => ({ ...a }));
+      // Remember what was left out, so importing the same calendar again doesn't add it back.
+      const skipped = Object.keys(su.resolutions).filter((k) => k.startsWith('kind-') && su.resolutions[k] === 'skip').map((k) => k.slice(5).replace(/^ics-one-/, 'ics-'));
+      const ignoredDeadlines = [...(su.excludedDeadlines || []), ...skipped];
       store.set((d) => {
         d.profile = { name: su.name.trim() || 'Student', universityId: su.universityId, universityName: uni ? uni.name : '', programmeId: su.programmeId, programmeName: prog ? prog.award + ' ' + prog.name : 'Your course', year: su.year };
         d.connection = { source: imp.origin, label: imp.origin === 'loop' ? 'DCU Loop (simulated)' : imp.origin === 'ics' ? 'Calendar file' : 'Manual entry', at: Date.now(), detail: imp.originDetail || null };
         d.semester = imp.semester;
         d.prefs = { ...su.prefs };
-        d.modules = modules; d.classes = classes; d.assessments = assessments;
+        d.modules = modules; d.classes = classes; d.assessments = assessments; d.ignoredDeadlines = ignoredDeadlines;
         d.commitments = su.commitments.filter((c) => c.title.trim() && c.days.length && T.toMin(c.end) > T.toMin(c.start)).map((c) => ({ ...c }));
         d.exceptions = []; d.blocks = []; d.tasks = []; d.sessions = []; d.log = []; d.proposal = null; d.active = null;
       });
@@ -298,6 +304,25 @@
     addResource(moduleId, res) { store.set((d) => { const m = d.modules.find((x) => x.id === moduleId); if (m) m.resources.push({ id: TS.uid('res'), ...res }); }); },
     removeResource(moduleId, resId) { store.set((d) => { const m = d.modules.find((x) => x.id === moduleId); if (m) m.resources = m.resources.filter((r) => r.id !== resId); }); },
     updateAssessment(id, patch) { store.set((d) => { const a = d.assessments.find((x) => x.id === id); if (a) Object.assign(a, patch); }); propose('Assessment details changed', { silentIfNoChange: true }); },
+
+    /** Save the student's choices after comparing a newer calendar file, then propose a plan if it needs one. */
+    importAgain(choices, modules = []) {
+      const { assessments, ignoredDeadlines } = TS.ics.applyAgain(store.get(), choices);
+      store.set((d) => {
+        d.assessments = assessments; d.ignoredDeadlines = ignoredDeadlines;
+        for (const a of choices.add || []) {
+          if (d.modules.some((m) => m.id === a.moduleId)) continue;
+          const m = modules.find((x) => x.code === a.moduleId) || { code: a.moduleId, name: a.moduleId === 'MISC' ? 'Other' : a.moduleId };
+          d.modules.push(savedModule(m, nextHue(new Set(d.modules.map((x) => x.hue)), d.modules.length)));
+        }
+      });
+      if ([choices.add, choices.accept, choices.drop].some((x) => x && x.length)) propose('Deadlines updated from your calendar file');
+      else TS.toast('Saved. Your plan stays as it is.', { tone: 'ok' });
+    },
+    planDeadlineAgain(id) {
+      store.set((d) => { const a = d.assessments.find((x) => x.id === id); if (a) a.dropped = false; });
+      propose('Planning for “' + store.get().assessments.find((a) => a.id === id).title + '” again');
+    },
 
     /* Preferences */
     updatePrefs(patch) { store.set((d) => { Object.assign(d.prefs, patch); }); propose('Your study preferences changed', { silentIfNoChange: true }); },

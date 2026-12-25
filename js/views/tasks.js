@@ -116,7 +116,7 @@
     return html`<div className="page">
       <header className="page-head">
         <div><h1 className="h1">Tasks and deadlines</h1></div>
-        <div className="page-actions"><button className="btn btn-primary btn-sm" onClick=${() => TS.openOverlay('addTask', mod !== 'all' ? { moduleId: mod } : {})}><${Icon} name="Plus" />Add task</button></div>
+        <div className="page-actions"><button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('importAgain')}><${Icon} name="CalendarDays" />Import deadlines</button><button className="btn btn-primary btn-sm" onClick=${() => TS.openOverlay('addTask', mod !== 'all' ? { moduleId: mod } : {})}><${Icon} name="Plus" />Add task</button></div>
       </header>
       <${TS.ProposalBanner} />
       <div className="row wrap" style=${{ gap: '10px', marginBottom: '18px' }}>

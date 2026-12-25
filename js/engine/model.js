@@ -240,7 +240,7 @@
           description: 'A planning target. The individual exam date isn\u2019t published yet, so revision is aimed at the start of the exam period.',
         });
       }
-      if (!m || !a.due || a.due <= now || a.kind === 'exam' || a.status === 'submitted') continue;
+      if (!m || !a.due || a.due <= now || a.kind === 'exam' || a.status === 'submitted' || a.dropped) continue;
       const type = a.taskType || (a.kind === 'quiz' ? 'problems' : 'assignment');
       const hours = a.effortHours || (a.kind === 'quiz' ? 1 : a.kind === 'project' ? 10 : 6);
       out.push({

@@ -278,11 +278,7 @@
       if (!file) return;
       const name = file.name.toLowerCase();
       if (name.endsWith('.ics')) {
-        if (file.size > 2e6) { setErr('That file is larger than 2 MB, which is unusual for a timetable. Check it is the right export.'); return; }
-        const r = new FileReader();
-        r.onload = () => { try { applyIcs(String(r.result), file.name); } catch (e) { setErr(e.message); } };
-        r.onerror = () => setErr('The file couldn’t be read. Try exporting it again.');
-        r.readAsText(file);
+        TS.ics.readFile(file).then((text) => applyIcs(text, file.name)).catch((e) => setErr(e.message));
       } else if (/\.(pdf|png|jpe?g|heic)$/.test(name)) {
         setInfo(file.name + ' needs the document extraction service (PDF text and OCR for photos), which isn’t connected in this demo. Nothing was read from it. Upload an .ics export, or enter your classes by hand.');
       } else setErr('That file type isn’t supported. Use an .ics calendar file, a PDF, or a photo of your timetable.');

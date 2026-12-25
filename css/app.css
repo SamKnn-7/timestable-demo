@@ -945,6 +945,8 @@ main:focus { outline: none; }
 @media (max-width: 720px) { .filter-sep { display: none; } }
 
 /* Phones: show the whole title, and give module tables and task due dates room */
+/* The 14 squares set their own height, so a taller neighbour can't push them off the page */
+.streak { grid-template-columns: repeat(14, minmax(0, 1fr)); align-items: start; align-content: start; }
 .only-phone { display: none; }
 @media (max-width: 720px) {
   .only-phone { display: inline; }
@@ -954,6 +956,7 @@ main:focus { outline: none; }
   .toast { flex-wrap: wrap; }
   .toast .grow { flex: 1 1 60%; }
   .toast .btn-secondary { order: 1; margin-left: 28px; }
+  .ins-grid .tbl th, .ins-grid .tbl td { padding-inline: 0 8px; }
   .mod-head { grid-template-columns: auto minmax(0, 1fr); }
   .mod-head .page-actions { grid-column: 1 / -1; }
   .is-classes .tbl, .is-classes .tbl tbody, .tbl-assess, .tbl-assess tbody { display: block; }

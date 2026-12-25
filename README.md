@@ -9,6 +9,7 @@ deadlines and personal commitments into a weekly study plan, and keeps it workin
 - **Recommended:** serve the folder so the sample calendar feed can be fetched:
   `python -m http.server 5173`, then open http://localhost:5173
 - **Tests:** open `tests.html` (95 checks on the scheduling engine, dates, ICS import, analytics, the price test and the published ECE2 timetable).
+- **Checks on every pull request:** GitHub runs `tests/run-in-chrome.sh` (the same `tests.html`, in Chrome) and `node --test`.
 
 To restart the demo, use **Demo → Start setup again** (top of Today/Week) or **Preferences → Delete everything**.
 

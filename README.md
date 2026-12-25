@@ -36,7 +36,7 @@ The second sample course (Computer Science, Year 2) and the calendar-file path
 | PDFs / photos | Detected and declined with an explanation. | Document extraction + OCR service, results go through the same review step. |
 | Study guides | Deterministic: lab-prep checklists, revision checklists and recall prompts from content that was actually read. | An LLM service for summaries and practice questions, labelled with its sources. |
 | Reviews | ECE2 starts with no reviews. The sample Computer Science course shows labelled sample reviews. Submissions are held as "pending moderation" locally. | Moderation queue, verified enrolment from the university connector. |
-| Paid plan | There isn't one. The Upgrade button tests a price: it says so when clicked, takes no payment or contact details, and keeps the answer in the browser. Set the price in `TS.pricing` in `js/core.js`; until then it shows a marked placeholder and saves nothing. | A payment provider, once the team decides to charge. |
+| Paid plan | There isn't one. The Upgrade button tests a price: it says so when clicked, takes no payment or contact details, and keeps the answer in the browser. The price (a first guess) is `TS.pricing` in `js/core.js`; set it to `null` and the app shows a marked placeholder and saves nothing. | A payment provider, once the team decides to charge. |
 | Accounts / sync | None. Data lives in the browser's localStorage (`js/state.js` is the only persistence boundary). | Auth + database (e.g. Supabase) behind the same actions. |
 
 ## Structure

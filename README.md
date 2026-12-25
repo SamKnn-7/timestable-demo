@@ -8,7 +8,7 @@ deadlines and personal commitments into a weekly study plan, and keeps it workin
 - **Easiest:** open `index.html` in a browser (needs internet for fonts and the React/htm/Lucide CDN scripts).
 - **Recommended:** serve the folder so the sample calendar feed can be fetched:
   `python -m http.server 5173`, then open http://localhost:5173
-- **Tests:** open `tests.html` (91 checks on the scheduling engine, dates, ICS import, analytics and the published ECE2 timetable).
+- **Tests:** open `tests.html` (95 checks on the scheduling engine, dates, ICS import, analytics, the price test and the published ECE2 timetable).
 
 To restart the demo, use **Demo → Start setup again** (top of Today/Week) or **Preferences → Delete everything**.
 
@@ -36,6 +36,7 @@ The second sample course (Computer Science, Year 2) and the calendar-file path
 | PDFs / photos | Detected and declined with an explanation. | Document extraction + OCR service, results go through the same review step. |
 | Study guides | Deterministic: lab-prep checklists, revision checklists and recall prompts from content that was actually read. | An LLM service for summaries and practice questions, labelled with its sources. |
 | Reviews | ECE2 starts with no reviews. The sample Computer Science course shows labelled sample reviews. Submissions are held as "pending moderation" locally. | Moderation queue, verified enrolment from the university connector. |
+| Paid plan | There isn't one. The Upgrade button tests a price: it says so when clicked, takes no payment or contact details, and keeps the answer in the browser. The price (a first guess) is `TS.pricing` in `js/core.js`; set it to `null` and the app shows a marked placeholder and saves nothing. | A payment provider, once the team decides to charge. |
 | Accounts / sync | None. Data lives in the browser's localStorage (`js/state.js` is the only persistence boundary). | Auth + database (e.g. Supabase) behind the same actions. |
 
 ## Structure
@@ -48,7 +49,7 @@ The second sample course (Computer Science, Year 2) and the calendar-file path
 - `js/engine/ics.js`: link checks, ICS parsing, and conversion to weekly classes.
 - `js/engine/results.js`: the five student-test measures and the exact text of the results file.
 - `js/state.js`: app state and every action (check-ins, moves, replans, preferences).
-- `js/views/*`: Setup, Today, Week, Tasks, Import, Modules, Insights, Explore, Preferences.
+- `js/views/*`: Setup, Today, Week, Tasks, Import, Modules, Insights, Explore, Preferences, Upgrade.
 - `css/app.css`: the design system (tokens for dark and light, module colour model, components).
 
 The product name lives in `TS.brand` in `js/core.js`.

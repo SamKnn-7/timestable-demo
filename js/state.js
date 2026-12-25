@@ -345,6 +345,13 @@
     addReview(r) { store.set((d) => { d.reviews.mine.push({ id: TS.uid('rev'), at: Date.now(), status: 'pending', ...r }); }); },
     reportReview(id) { store.set((d) => { if (!d.reviews.reported.includes(id)) d.reviews.reported.push(id); }); },
 
+    /* Price test. The first price a student clicks is the one their answer belongs to. */
+    clickUpgrade() {
+      if (!TS.pricing.price || store.get().priceTest) return;
+      store.set((d) => { d.priceTest = { price: TS.priceLabel(), hearLater: null }; });
+    },
+    answerHearLater(yes) { store.set((d) => { if (d.priceTest) d.priceTest.hearLater = yes; }); },
+
     /* Student test */
     /** Note that the student has the app open, if this is the week that counts. */
     recordVisit(now = Date.now()) {

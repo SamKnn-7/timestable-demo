@@ -579,6 +579,36 @@
     ok(ids.includes('recall:EEN1091:2027-04-12'), 'module without exam details keeps recall');
   });
 
+  /* ---------- price test ---------- */
+  // Uses the tests' own storage key (see tests.html), and puts the store and price back afterwards.
+  const withPrice = (price, fn) => {
+    const before = TS.store.get(), was = TS.pricing.price;
+    TS.pricing.price = price;
+    try { fn(TS.actions, () => TS.store.get().priceTest); } finally { TS.pricing.price = was; TS.store.replace(before); }
+  };
+  test('Price test saves the price that was clicked, then the answer', () => withPrice('€1', (A, saved) => {
+    eq(saved(), undefined, 'nothing before a click');
+    A.clickUpgrade();
+    eq(JSON.stringify(saved()), JSON.stringify({ price: '€1 a month', hearLater: null }));
+    A.answerHearLater(true); eq(saved().hearLater, true);
+    A.answerHearLater(false); eq(saved().hearLater, false, 'the answer can change');
+  }));
+  test('A second click keeps the first price and the answer', () => withPrice('€1', (A, saved) => {
+    A.clickUpgrade(); A.answerHearLater(true);
+    TS.pricing.price = '€2'; A.clickUpgrade();
+    eq(JSON.stringify(saved()), JSON.stringify({ price: '€1 a month', hearLater: true }));
+  }));
+  test('Nothing is saved while the price is a placeholder', () => withPrice(null, (A, saved) => {
+    ok(TS.priceLabel().includes('?'), 'the label is clearly not a price');
+    A.clickUpgrade(); A.answerHearLater(true);
+    eq(saved(), undefined);
+  }));
+  test('The price test answer is in the export and goes with Delete everything', () => withPrice('€1', (A, saved) => {
+    A.clickUpgrade(); A.answerHearLater(true);
+    eq(JSON.parse(TS.exportData(TS.store.get()).text).data.priceTest.hearLater, true);
+    A.resetAll(); eq(saved(), undefined);
+  }));
+
   /* ---------- student test results ---------- */
   const PLAN_AT = d27(1, 13, '10:20');
   const tester = (extra = {}) => ({ onboarded: true, setup: { visited: ['welcome', 'uni', 'source'] }, log: [], measures: { startedAt: d27(1, 13, '10:14'), firstPlanAt: PLAN_AT }, ...extra });

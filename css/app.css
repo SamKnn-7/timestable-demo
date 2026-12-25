@@ -1046,3 +1046,9 @@ main:focus, main h1:focus { outline: none; }
 }
 .af-ev.m b::before { display: inline-block; margin-right: 4px; }
 .ev.ev-class .ev-title > .icon:first-child, .tl-card.m .tl-title > .icon:first-child { display: var(--ev-icon, inline-block); }
+
+/* Narrow phones: the Upgrade button needs the room, and Today's heading already gives the week. */
+@media (max-width: 480px) {
+  .topbar-week { display: none; }
+  .topbar .btn-sm:not(.btn-icon) { padding: 0 8px; }
+}

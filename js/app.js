@@ -39,6 +39,7 @@
         </div>
         <div className="rail-foot">
           <${TermCard} st=${st} />
+          <${TS.UpgradeButton} />
           <${TS.DemoFlag}>Simulated Loop connection<//>
         </div>
       </nav>
@@ -46,7 +47,8 @@
         <header className="topbar">
           <${TS.Brand} />
           <div className="row" style=${{ gap: '6px' }}>
-            ${st.semester && html`<span className="xs faint mono">${TS.model.weekInfo(st.semester, now).label.replace(/^Week/, 'Wk')}</span>`}
+            ${st.semester && html`<span className="xs faint mono topbar-week">${TS.model.weekInfo(st.semester, now).label.replace(/^Week/, 'Wk')}</span>`}
+            <${TS.UpgradeButton} />
             <${TS.Menu} label="More" items=${[{ label: 'Explore modules', icon: 'Compass', run: () => TS.go('explore') }, { label: 'Preferences', icon: 'SlidersHorizontal', run: () => TS.go('preferences') }]} />
           </div>
         </header>

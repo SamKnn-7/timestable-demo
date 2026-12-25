@@ -372,7 +372,7 @@
     return html`<${Frame} step="review" onBack=${() => A.setupGo('source')} onNext=${() => A.setupGo('routine')} nextDisabled=${unresolved > 0}
       note=${unresolved ? TS.plural(unresolved, 'choice') + ' still needed above' : 'Looks right? You can edit any of this later.'}>
       <${Head} title="Check your imported timetable">Nothing is saved until you finish setup. Fix anything wrong and answer the questions below.<//>
-      <p className="summary-line"><b>${TS.plural(imp.modules.length, 'module')}</b>, <b>${TS.plural(imp.classes.length, 'class', 'classes')}</b> and <b>${TS.plural(deadlines.length, 'upcoming deadline')}</b>, in teaching week ${tw} of ${sem.teachingWeeks}${imp.origin === 'loop' ? '' : ' (assumed)'}.</p>
+      <p className="summary-line"><b>${TS.plural(imp.modules.length, 'module')}</b>, <b>${TS.plural(imp.classes.length, 'class', 'classes')}</b> and <b>${TS.plural(deadlines.length, 'upcoming deadline')}</b>, ${TS.model.isBreakWeek(sem, Date.now()) ? 'in reading week' : 'in teaching week ' + tw + ' of ' + sem.teachingWeeks}${imp.origin === 'loop' ? '' : ' (assumed)'}.</p>
       ${sem.official && html`<div className="notice notice-ok"><${Icon} name="BadgeCheck" /><div><strong>Published DCU timetable.</strong> ${TS.dcuEce2.sourceLabel}. ${sem.replay ? 'Teaching has finished, so this demo replays Week 9 to show a normal week.' : 'Check MyTimetable for any changes since then.'}</div></div>`}
       ${imp.origin !== 'loop' && html`<div className="field" style=${{ maxWidth: '360px' }}>
         <label className="field-label" htmlFor="tw-sel">Which teaching week is it now?</label>

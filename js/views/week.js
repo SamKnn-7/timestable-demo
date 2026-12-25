@@ -177,7 +177,7 @@
 
     return html`<div className="page">
       <header className="page-head">
-        <div><h1 className="h1">${rangeLabel(days[0], days.length)}</h1><p className="page-sub">${st.semester ? st.semester.label + (tw >= 1 && tw <= st.semester.teachingWeeks ? ', teaching week ' + tw : tw > st.semester.teachingWeeks ? ', after teaching weeks' : '') : ''}</p></div>
+        <div><h1 className="h1">${rangeLabel(days[0], days.length)}</h1><p className="page-sub">${st.semester ? st.semester.label + (TS.model.isBreakWeek(st.semester, ws) ? ', reading week' : tw >= 1 && tw <= st.semester.teachingWeeks ? ', teaching week ' + tw : tw > st.semester.teachingWeeks ? ', after teaching weeks' : '') : ''}</p></div>
         <div className="page-actions">${TS.pageActions()}</div>
       </header>
       <${TS.ProposalBanner} />

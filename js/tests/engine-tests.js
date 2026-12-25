@@ -326,6 +326,10 @@
     const title = (now, key) => E.buildPlan(st, now).tasks.find((t) => t.id === 'recall:EEN1022:' + key).title;
     eq(title(d27(2, 22, '08:00'), '2027-02-22'), title(d27(2, 15, '08:00'), '2027-02-15'));
   });
+  test('Week labels name reading week and count what is left', () => {
+    const info = (m, d) => { const i = M.weekInfo(SEM2, d27(m, d)); return [i.label, i.taught, i.left].join('|'); };
+    eq(info(2, 19), 'Week 6|6|6'); eq(info(2, 22), 'Reading week|6|6'); eq(info(3, 1), 'Week 7|7|5'); eq(info(4, 12), 'Week 13|13|0');
+  });
   test('Semester 1 week numbers are unchanged', () => {
     for (let w = 0; w < 14; w++) eq(M.teachingWeek({ week1Start: O.week1, teachingWeeks: 12 }, T.addDays(O.week1, w * 7 + 2)), w + 1);
   });

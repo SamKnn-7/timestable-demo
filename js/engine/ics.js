@@ -156,26 +156,62 @@
     return 'lecture';
   }
 
+  const LONG = 6 * T.HOUR;
+  const QUIZ = /\b(quiz|test|exam|examination)\b/i;
+  const CLASS = /\b(lecture|lab|practical|prac|tutorial|tut|seminar|workshop|class)\b/i;
+  const ENDING = /\s*[-–:(]*\s*\b(is due|due|opens|closes)\)?$/i;
+  /** due | opens | closes | quiz | class | unsure. Moodle ends its titles with "is due", "opens" or "closes". */
+  function eventType(e) {
+    const s = (e.summary || '').trim();
+    const last = s.match(ENDING);
+    const word = last ? last[1].toLowerCase() : '';
+    if (word === 'opens' || word === 'closes') return word;
+    if (word || /\b(deadline|submission)\b/i.test(s)) return 'due';
+    const length = e.end - e.start;
+    if (QUIZ.test(s) && !e.rrule) return length > LONG ? 'closes' : 'quiz';
+    if (length > 0 && (e.rrule || CLASS.test(s))) return 'class';
+    return 'unsure';
+  }
+  const baseTitle = (s) => String(s || '').replace(ENDING, '').trim();
+  const workKind = (s) => (QUIZ.test(s) ? 'quiz' : /\bproject\b/i.test(s) ? 'project' : /\blab (report|portfolio)\b/i.test(s) ? 'lab-report' : 'assignment');
+
   /** Convert parsed events to weekly classes and dated deadlines for the review step. Without a known semester, week 1 is guessed. */
   function toImport(events, now = Date.now(), { semester: known = null } = {}) {
     const groups = new Map();
     const flags = [];
     let skipped = 0;
     const deadlines = new Map();
-    const timed = events.filter((e) => e.end > e.start);
+    const openings = [];
+    // An unclear event that comes back at the same time on another week is a class.
+    const slot = (e) => [e.summary, T.weekday(e.start), T.hm(e.start), T.hm(e.end)].join('|');
+    const seen = new Map();
+    for (const e of events) seen.set(slot(e), (seen.get(slot(e)) || new Set()).add(T.dateKey(e.start)));
+    const timed = [];
     for (const e of events) {
-      if (e.end > e.start) continue;
+      const type = eventType(e);
+      const isTimed = e.end > e.start;
+      if (isTimed && (type === 'class' || type === 'unsure')) { timed.push({ ...e, unsure: type === 'unsure' && seen.get(slot(e)).size === 1 }); continue; }
+      const title = baseTitle(e.summary) || 'Untitled deadline';
+      const code = moduleCode(e);
+      if (type === 'opens') { openings.push({ title, code, at: e.start }); continue; }
       const id = 'ics-' + (e.uid || e.summary + '@' + e.start);
-      deadlines.set(id, { id, uid: e.uid, code: moduleCode(e), title: e.summary || 'Untitled deadline', due: e.start });
+      const due = isTimed && type !== 'quiz' ? e.end : e.start; // a test needs the study done before it starts
+      deadlines.set(id, { id, uid: e.uid, code, title, due, kind: workKind(title), ...(type === 'unsure' ? { unsure: true } : {}) });
     }
+    const loose = [];
+    for (const o of openings) {
+      const match = [...deadlines.values()].find((d) => d.title === o.title && d.code === o.code && d.due >= o.at);
+      if (match) match.opens = o.at; else loose.push(o);
+    }
+    if (loose.length) flags.push({ type: 'info', id: 'openings', message: 'Opening dates aren’t deadlines, so ' + (loose.length === 1 ? 'this was' : 'these were') + ' left out: ' + loose.slice(0, 5).map((o) => o.title).join(', ') + (loose.length > 5 ? ' and ' + (loose.length - 5) + ' more' : '') + '.' });
     for (const e of timed) {
       const code = moduleCode(e);
       const day = T.weekday(e.start);
       const start = T.hm(e.start);
       const end = T.hm(e.end);
-      if (e.end - e.start > 6 * T.HOUR) { skipped++; continue; }
+      if (e.end - e.start > LONG) { skipped++; continue; }
       const key = [code || e.summary, day, start, end].join('|');
-      if (!groups.has(key)) groups.set(key, { code, summary: e.summary || 'Untitled', day, start, end, room: e.location || null, dates: [], rrule: e.rrule || null, kind: kindFrom((e.summary || '') + ' ' + (e.description || '')) });
+      if (!groups.has(key)) groups.set(key, { code, summary: e.summary || 'Untitled', day, start, end, room: e.location || null, dates: [], rrule: e.rrule || null, unsure: e.unsure, kind: kindFrom((e.summary || '') + ' ' + (e.description || '')) });
       groups.get(key).dates.push(e.start);
     }
     const first = (timed.length ? timed : events).reduce((min, e) => Math.min(min, e.start), Infinity);
@@ -203,14 +239,14 @@
         weeks = tw % 2 === 1 ? 'odd' : 'even';
       }
       const id = 'ics' + ++i + '-' + code.toLowerCase();
-      const c = { id, module: code, kind: g.kind, day: g.day, start: g.start, end: g.end, room: g.room, weeks };
+      const c = { id, module: code, kind: g.kind, day: g.day, start: g.start, end: g.end, room: g.room, weeks, ...(g.unsure ? { unsure: true, title: g.summary } : {}) };
       if (!g.code) c.flag = { type: 'info', id: 'nocode-' + id, message: '“' + g.summary + '” has no module code, so it was filed under “Other classes”. Remove it if it isn’t a class.' };
       else if (alt) c.flag = { type: 'info', id: 'alt-' + id, message: g.summary + ' repeats every second week. It was set to ' + (weeks === 'odd' ? 'odd' : 'even') + ' teaching weeks from the file’s dates.' };
       classes.push(c);
     }
     const assessments = [...deadlines.values()].sort((a, b) => a.due - b.due).map(({ code, ...d }) => {
       addModule(code || 'MISC', code ? null : 'Other classes');
-      return { ...d, moduleId: code || 'MISC', kind: 'assignment', taskType: null, weight: null, effortHours: null, status: 'open', source: 'file' };
+      return { ...d, moduleId: code || 'MISC', taskType: null, weight: null, effortHours: null, status: 'open', source: 'file' };
     });
     const uncoded = assessments.filter((a) => a.moduleId === 'MISC').length;
     if (uncoded) flags.push({ type: 'info', id: 'nocode-deadlines', message: TS.plural(uncoded, 'deadline') + ' had no module code, so ' + (uncoded === 1 ? 'it was' : 'they were') + ' filed under “Other classes”.' });
@@ -218,5 +254,5 @@
     return { semester, modules: [...modules.values()], classes, assessments, flags, eventCount: events.length };
   }
 
-  TS.ics = { checkFeedUrl, fetchFeed, parseICS, readCalendar, toImport };
+  TS.ics = { checkFeedUrl, fetchFeed, parseICS, readCalendar, eventType, toImport };
 })();

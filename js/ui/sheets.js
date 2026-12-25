@@ -142,6 +142,7 @@
       ${mode === 'move' && html`<section className="panel panel-pad stack" style=${{ gap: '10px' }}>
         <div className="row wrap"><input className="input" type="date" aria-label="New day" style=${{ width: '170px' }} value=${day} onChange=${(e) => e.target.value && setDay(e.target.value)} />
           <${TS.TimeInput} label="New start" value=${start} onChange=${setStart} /><span className="faint">–</span><${TS.TimeInput} label="New end" value=${end} onChange=${setEnd} invalid=${newEnd <= newStart} /></div>
+        ${newEnd <= newStart && html`<div className="field-error" role="alert">The end must be after the start.</div>`}
         <div className="field"><label className="field-label" htmlFor="om-note">Note (optional)</label><input id="om-note" className="input" value=${note} placeholder="e.g. Lab swapped with Group B" onChange=${(e) => setNote(e.target.value)} /></div>
         <div><button className="btn btn-primary btn-sm" disabled=${newEnd <= newStart} onClick=${() => { close(); A.moveOccurrence(occ, newStart, newEnd, note); }}>Save the new time</button></div>
       </section>`}

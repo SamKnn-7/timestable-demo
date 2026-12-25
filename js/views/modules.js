@@ -25,14 +25,17 @@
     return html`<div className="page">
       <header className="page-head">
         <div><h1 className="h1">Modules</h1><p className="page-sub">${st.profile ? st.profile.programmeName + ', Year ' + st.profile.year : 'Modules'}</p></div>
-        <div className="page-actions"><a className="btn btn-secondary btn-sm" href="#explore"><${Icon} name="Compass" />${st.semester && st.semester.official ? 'Module reviews' : 'Explore next year\u2019s modules'}</a></div>
+        <div className="page-actions"><a className="btn btn-secondary btn-sm" href="#explore">${st.semester && st.semester.official ? 'Module reviews' : 'Explore next year\u2019s modules'}</a></div>
       </header>
-      <div className="mod-grid">
-        ${mods.map((m) => { const s = moduleStats(st, m, now); return html`<a key=${m.id} href=${'#module-' + m.id.toLowerCase()} className=${cx('mod-card m', m.include === false && 'is-out')} style=${{ '--h': m.hue }}>
-          <div className="row-between"><span className="row" style=${{ gap: '8px' }}><span className="pip pip-lg"></span><span className="mcode" style=${{ fontSize: '12.5px' }}>${m.code}</span></span>${m.include === false ? html`<span className="badge">Not in your plan</span>` : html`<span className="xs faint">${m.ects} ECTS</span>`}</div>
-          <div><div className="mod-name">${m.name}</div><div className="xs faint" style=${{ marginTop: '3px' }}>${m.lecturer || 'Lecturer not listed'}</div></div>
-          <div className="mod-stats"><div><b>${T.fmtHours(s.contact)}</b>classes / wk</div><div><b>${T.fmtHours(s.planned)}</b>study this wk</div><div><b>${['', 'Low', 'OK', 'High'][m.confidence]}</b>confidence</div></div>
-          <div className="xs muted" style=${{ borderTop: '1px solid var(--line)', paddingTop: '10px' }}>${s.next ? html`Next: ${s.next.title} · <span className="mono">${T.fmtWhen(s.next.due, now)}</span>` : 'No upcoming deadlines'}</div>
+      <div className="mod-table">
+        <div className="mod-table-head" aria-hidden="true"><span>Module</span><span className="n">Classes a week</span><span className="n">Study this week</span><span>Confidence</span><span>Next deadline</span></div>
+        ${mods.map((m) => { const s = moduleStats(st, m, now); const out = m.include === false; return html`<a key=${m.id} href=${'#module-' + m.id.toLowerCase()} className=${cx('mod-row m', out && 'is-out')} style=${{ '--h': m.hue }}>
+          <span className="mod-id"><span className="pip pip-lg"></span><span className="mod-name">${m.name}${out && html` <span className="badge">Not in your plan</span>`}</span>
+            <span className="mod-sub">${m.code} · ${m.lecturer || 'Lecturer not listed'} · ${m.ects} ECTS</span></span>
+          <span className="mod-cell n"><span className="mod-label">Classes<span className="sr-only"> a week</span> </span>${T.fmtHours(s.contact)}</span>
+          <span className="mod-cell n"><span className="mod-label">Study this week </span>${T.fmtHours(s.planned)}</span>
+          <span className="mod-cell"><span className="mod-label">Confidence </span>${['', 'Low', 'OK', 'High'][m.confidence]}</span>
+          <span className="mod-cell mod-next">${s.next ? html`<span className="mod-label">Next deadline </span><span className="mod-next-title">${s.next.title}</span> <span className="mod-next-due">${T.fmtWhen(s.next.due, now)}</span>` : html`<span className="faint">No upcoming deadlines</span>`}</span>
         </a>`; })}
       </div>
     </div>`;
@@ -48,7 +51,7 @@
       <button type="button" className=${cx('flashcard', flip && 'flipped')} onClick=${() => setFlip(!flip)}>
         <div className="flashcard-inner">
           <div className="flashcard-face" aria-hidden=${flip}><span><span className="xs faint" style=${{ display: 'block', marginBottom: '6px' }}>Explain from memory</span><b>${t}</b></span></div>
-          <div className="flashcard-face back m" aria-hidden=${!flip} style=${{ '--h': m.hue }}>Check yourself against your notes: the definition, one worked example, and one mistake people make. Mark what you missed.</div>
+          <div className="flashcard-face back" aria-hidden=${!flip}>Check yourself against your notes: the definition, one worked example, and one mistake people make. Mark what you missed.</div>
         </div>
       </button>
       <div className="row-between"><span className="xs faint mono">${(i % topics.length) + 1} / ${topics.length}</span>
@@ -75,23 +78,23 @@
       A.addResource(m.id, { title: f.name, kind: 'file', size: f.size, status: 'stored', note: 'Attached by name in this browser. Summaries and flashcards from files need the extraction service.', source: 'you' });
       TS.toast('Attached ' + f.name + '.', { tone: 'ok' });
     };
-    const icon = { read: ['CircleCheck', 'var(--ok)'], partial: ['TriangleAlert', 'var(--warn)'], 'needs-auth': ['Lock', 'var(--warn)'], linked: ['Link', 'var(--text-3)'], stored: ['FileText', 'var(--text-3)'] };
+    const label = { read: 'Read', partial: 'Partly read', 'needs-auth': 'Needs sign-in', linked: 'Link', stored: 'Attached' };
+    // The student's own links and files explain themselves in the note; pages TimeStable read also say how that went.
+    const about = (r) => [(!r.note || r.status === 'read' || r.status === 'partial') && label[r.status], r.note].filter(Boolean).join(' · ');
     return html`<section className="mod-section">
       <h2 className="h3">Resources</h2>
-      <div className="panel" style=${{ padding: '6px 0' }}>
-        ${m.resources.length === 0 && html`<p className="small muted" style=${{ padding: '10px 14px' }}>No resources yet.</p>`}
-        ${m.resources.map((r) => { const [ic, col] = icon[r.status] || ['Info', 'var(--text-3)']; return html`<div key=${r.id || r.title} className="row" style=${{ padding: '8px 14px', alignItems: 'flex-start' }}>
-          <span style=${{ color: col, marginTop: '2px' }}><${Icon} name=${ic} size=${15} /></span>
-          <div className="grow stack-sm" style=${{ gap: '2px' }}><span className="small" style=${{ fontWeight: 560, overflowWrap: 'anywhere' }}>${r.url ? html`<a href=${r.url} target="_blank" rel="noopener noreferrer">${r.title}</a>` : r.title}</span>${r.note && html`<span className="xs faint">${r.note}</span>`}</div>
-          ${r.source === 'you' && html`<button className="btn btn-ghost btn-icon btn-sm" aria-label=${'Remove ' + r.title} onClick=${() => A.removeResource(m.id, r.id)}><${Icon} name="X" size=${13} /></button>`}
-        </div>`; })}
-      </div>
+      ${m.resources.length === 0 ? html`<p className="small muted">No resources yet.</p>` : html`<div className="res-list">
+        ${m.resources.map((r) => html`<div key=${r.id || r.title} className="res">
+          <div className="grow"><div className="res-title">${r.url ? html`<a href=${r.url} target="_blank" rel="noopener noreferrer">${r.title}</a>` : r.title}</div>${about(r) && html`<div className="xs muted">${about(r)}</div>`}</div>
+          ${r.source === 'you' && html`<button className="btn btn-ghost btn-icon btn-sm" aria-label=${'Remove ' + r.title} onClick=${() => A.removeResource(m.id, r.id)}><${Icon} name="X" size=${14} /></button>`}
+        </div>`)}
+      </div>`}
       <form className="stack-sm" onSubmit=${addLink}>
-        <div className="row wrap"><input className="input grow" style=${{ minWidth: '140px' }} aria-label="Link title" placeholder="Title (optional)" value=${title} onChange=${(e) => setTitle(e.target.value)} />
-          <input className="input grow mono" style=${{ minWidth: '160px', fontSize: '12.5px' }} aria-label="Link URL" placeholder="https://" value=${url} onChange=${(e) => setUrl(e.target.value)} />
-          <button className="btn btn-secondary btn-sm" type="submit" disabled=${!url.trim()}>Add link</button></div>
+        <input className="input" aria-label="Link title" placeholder="Title (optional)" value=${title} onChange=${(e) => setTitle(e.target.value)} />
+        <div className="row" style=${{ gap: '8px' }}><input className="input" aria-label="Link URL" placeholder="https://" value=${url} onChange=${(e) => setUrl(e.target.value)} />
+          <button className="btn btn-secondary" type="submit" disabled=${!url.trim()}>Add link</button></div>
         ${err && html`<span className="field-error">${err}</span>`}
-        <label className="small muted row" style=${{ gap: '8px', cursor: 'pointer' }}><${Icon} name="Upload" size=${14} /><span>Attach a file (notes, lab sheet, brief)</span><input type="file" className="sr-only" onChange=${(e) => onFile(e.target.files[0])} /></label>
+        <label className="file-link small"><span>Attach a file (notes, lab sheet, brief)</span><input type="file" className="sr-only" onChange=${(e) => onFile(e.target.files[0])} /></label>
       </form>
     </section>`;
   }
@@ -112,52 +115,52 @@
     const weightKnown = TS.sum(assessments.filter((a) => a.weight != null), (a) => a.weight);
     return html`<div className="page m" style=${{ '--h': m.hue }}>
       <a className="small" href="#modules"><${Icon} name="ChevronLeft" size=${14} />Modules</a>
-      <header className="mod-head" style=${{ marginTop: '12px' }}>
-        <div className="mod-badge">${m.code}</div>
-        <div className="stack-sm" style=${{ gap: '4px' }}><h1 className="h1">${m.name}</h1><span className="small muted">${m.ects} ECTS · ${m.lecturer || 'Lecturer not listed'} · ${st.semester ? st.semester.label : ''}</span></div>
-        <div className="page-actions"><button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('addTask', { moduleId: m.id })}><${Icon} name="Plus" />Add task</button></div>
+      <header className="mod-head">
+        <div><div className="mod-code">${m.code}</div><h1 className="mod-title">${m.name}</h1>
+          <p className="small">${[m.ects + ' ECTS', m.lecturer || 'Lecturer not listed', st.semester && st.semester.label, m.include === false && 'Not in your plan'].filter(Boolean).join(' · ')}</p></div>
+        <button className="btn btn-primary btn-sm" onClick=${() => TS.openOverlay('addTask', { moduleId: m.id })}>Add task</button>
       </header>
       <div className="mod-layout">
-        <div className="stack" style=${{ gap: '28px' }}>
+        <div className="mod-main">
           <section className="mod-section is-classes"><h2 className="h3">Weekly classes</h2>
             <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Type</th><th>Day</th><th>Time</th><th>Room</th><th>Runs</th></tr></thead>
               <tbody>${classes.map((c) => html`<tr key=${c.id} className=${c.include === false ? 'is-out' : ''}><td>${TS.model.KIND_LABEL[c.kind]}${c.include === false && html` <span className="badge">Not in your plan</span>`}</td><td>${T.DOW_LONG[c.day]}</td><td className="mono">${c.start}–${c.end}</td><td>${c.room || html`<span className="badge badge-warn">TBC</span>`}</td><td className="small muted">${TS.model.weeksLabel(c.weeks)}</td></tr>`)}</tbody></table></div>
           </section>
           <section className="mod-section"><div className="section-title"><h2 className="h3">Assessments</h2><span className="small faint">${weightKnown ? weightKnown + '% of weighting known' : 'Weighting unknown'}</span></div>
             ${assessments.length === 0 ? html`<${TS.Empty} icon="FileText" title="No assessments found" action=${html`<button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('addTask', { moduleId: m.id })}>Add a deadline</button>`}>${incomplete ? 'The module page couldn’t be fully read, so deadlines may be missing.' : 'Add deadlines as they’re announced.'}<//>` : html`
-            <div className="tbl-wrap"><table className="tbl tbl-assess"><thead><tr><th>Assessment</th><th>Due</th><th>Weight</th><th>Status</th></tr></thead>
+            <div className="tbl-wrap"><table className="tbl tbl-assess"><thead><tr><th>Assessment</th><th>Due</th><th>Weight %</th><th>Status</th></tr></thead>
               <tbody>${assessments.map((a) => html`<tr key=${a.id}><td><span style=${{ fontWeight: 560 }}>${a.title}</span>${a.notInLoop && html`<div className="xs muted">No longer in Loop</div>`}${a.note && html`<div className="xs faint">${a.note}</div>`}</td>
                 <td className="mono">${a.week && a.due <= now ? html`<span className="faint">Week ${a.week}</span>` : a.due ? T.fmtWhen(a.due, now) : html`<span className="faint">${a.kind === 'lab-report' && !a.undated ? 'After each lab' : 'Not published'}</span>`}</td>
-                <td><input className="input mono" style=${{ width: '70px', height: '30px', fontSize: '12px' }} aria-label=${'Weight of ' + a.title} inputMode="numeric" placeholder="?" value=${a.weight != null ? a.weight : ''} onChange=${(e) => { const v = e.target.value.replace(/[^\d.]/g, ''); A.updateAssessment(a.id, { weight: v === '' ? null : Math.min(100, +v) }); }} /></td>
-                <td>${a.dropped ? html`<div className="stack-sm" style=${{ gap: '4px' }}><span className="badge">Not planned</span><button className="link-btn xs" onClick=${() => A.planDeadlineAgain(a.id)}>Plan it again</button></div>` : a.status === 'submitted' ? html`<span className="badge badge-ok">Submitted</span>` : a.kind === 'exam' ? html`<span className="badge">Exam</span>` : a.due && a.due < now ? html`<span className="badge">Date passed</span>` : html`<span className="badge badge-outline">Open</span>`}</td></tr>`)}</tbody></table></div>`}
+                <td><input className="input mono" aria-label=${'Weight of ' + a.title} inputMode="numeric" placeholder="?" value=${a.weight != null ? a.weight : ''} onChange=${(e) => { const v = e.target.value.replace(/[^\d.]/g, ''); A.updateAssessment(a.id, { weight: v === '' ? null : Math.min(100, +v) }); }} /></td>
+                <td>${a.dropped ? html`<div>Not planned</div><button className="link-btn small" onClick=${() => A.planDeadlineAgain(a.id)}>Plan it again</button>` : a.status === 'submitted' ? html`<span className="badge badge-ok">Submitted</span>` : a.kind === 'exam' ? 'Exam' : a.due && a.due < now ? 'Date passed' : 'Open'}</td></tr>`)}</tbody></table></div>`}
           </section>
           <section className="mod-section"><div className="section-title"><h2 className="h3">Coming up</h2><a className="small" href="#tasks">All tasks</a></div>
-            ${upcoming.length === 0 ? html`<p className="small muted">No sessions planned for this module in the next two weeks.</p>` : html`<div className="sess-list">${upcoming.map((x) => html`<button key=${x.id} type="button" className="sess" style=${{ border: 0, textAlign: 'left', cursor: 'pointer' }} onClick=${() => TS.openOverlay('session', { id: x.id })}>
-              <span className="row" style=${{ gap: '8px', minWidth: 0 }}><${Icon} name=${TS.typeIcon(x.type)} size=${14} /><span className="truncate">${x.title}</span></span><span className="mono">${T.fmtWhen(x.start, now)}</span></button>`)}</div>`}
+            ${upcoming.length === 0 ? html`<p className="small muted">No sessions planned for this module in the next two weeks.</p>` : html`<div className="sess-list">${upcoming.map((x) => html`<button key=${x.id} type="button" className="sess" onClick=${() => TS.openOverlay('session', { id: x.id })}>
+              <span className="truncate">${x.title}</span><span className="mono">${T.fmtWhen(x.start, now)}</span></button>`)}</div>`}
             ${tasks.length > 0 && html`<p className="xs faint">${TS.plural(tasks.length, 'open task')} for ${m.code}, ${T.fmtHours(TS.sum(tasks, (t) => Math.max(0, TS.model.taskEstimate(t) - (t.done || 0))))} of work left.</p>`}
           </section>
           <section className="mod-section"><div className="section-title"><h2 className="h3">Study aids</h2>${incomplete || blocked.length ? html`<span className="badge badge-warn">Based on incomplete information</span>` : null}</div>
-            <div className="notice"><${Icon} name="Info" /><div>
+            <p className="small muted">
               ${readSources.length ? html`Built from the pages TimeStable could read: ${readSources.join(', ')}.` : 'No module material could be read, so there is nothing to build study aids from yet.'}
               ${blocked.length ? html` Not used: ${blocked.map((b) => b.title).join(', ')} (needs sign-in).` : ''}
               ${' '}Summaries and practice questions from your own notes need the AI study-guide service, which isn’t connected in this demo.
-            </div></div>
-            ${m.labChecklist && html`<div className="aid"><div className="aid-head"><${Icon} name="FlaskConical" /><span className="small" style=${{ fontWeight: 600 }}>Lab preparation</span><span className="xs faint" style=${{ marginLeft: 'auto' }}>${m.lab && m.lab.title}</span></div><div className="aid-body"><ol>${m.labChecklist.map((c) => html`<li key=${c}>${c}</li>`)}</ol></div></div>`}
-            ${m.topics && m.topics.length > 0 && html`<div className="aid"><div className="aid-head"><${Icon} name="ListChecks" /><span className="small" style=${{ fontWeight: 600 }}>Revision checklist</span><span className="xs faint" style=${{ marginLeft: 'auto' }}>Topics from the module page</span></div>
-              <div className="aid-body">${m.topics.map((t) => { const done = (m.revised || []).includes(t); return html`<label key=${t} className=${cx('subtask', done && 'done')}><input type="checkbox" checked=${done} onChange=${() => A.updateModule(m.id, { revised: done ? (m.revised || []).filter((x) => x !== t) : [...(m.revised || []), t] })} /><span>${t}</span></label>`; })}</div></div>`}
-            ${m.topics && m.topics.length > 0 && html`<div className="aid"><div className="aid-head"><${Icon} name="Brain" /><span className="small" style=${{ fontWeight: 600 }}>Recall prompts</span><span className="xs faint" style=${{ marginLeft: 'auto' }}>Tap to flip</span></div><div className="aid-body"><${Flashcards} m=${m} /></div></div>`}
-            ${assessments.filter((a) => a.subtasks && a.subtasks.length).map((a) => html`<div key=${a.id} className="aid"><div className="aid-head"><${Icon} name="Layers" /><span className="small" style=${{ fontWeight: 600 }}>Breakdown: ${a.title}</span></div><div className="aid-body"><ol>${a.subtasks.map((x) => html`<li key=${x}>${x}</li>`)}</ol></div></div>`)}
+            </p>
+            ${m.labChecklist && html`<div className="aid"><div className="aid-head"><span className="panel-title">Lab preparation</span><span className="xs faint">${m.lab && m.lab.title}</span></div><div className="aid-body"><ol>${m.labChecklist.map((c) => html`<li key=${c}>${c}</li>`)}</ol></div></div>`}
+            ${m.topics && m.topics.length > 0 && html`<div className="aid"><div className="aid-head"><span className="panel-title">Revision checklist</span><span className="xs faint">Topics from the module page</span></div>
+              <div className="aid-body aid-cols">${m.topics.map((t) => { const done = (m.revised || []).includes(t); return html`<label key=${t} className=${cx('subtask', done && 'done')}><input type="checkbox" checked=${done} onChange=${() => A.updateModule(m.id, { revised: done ? (m.revised || []).filter((x) => x !== t) : [...(m.revised || []), t] })} /><span>${t}</span></label>`; })}</div></div>`}
+            ${m.topics && m.topics.length > 0 && html`<div className="aid"><div className="aid-head"><span className="panel-title">Recall prompts</span><span className="xs faint">Tap to flip</span></div><div className="aid-body"><${Flashcards} m=${m} /></div></div>`}
+            ${assessments.filter((a) => a.subtasks && a.subtasks.length).map((a) => html`<div key=${a.id} className="aid"><div className="aid-head"><span className="panel-title">Breakdown: ${a.title}</span></div><div className="aid-body"><ol>${a.subtasks.map((x) => html`<li key=${x}>${x}</li>`)}</ol></div></div>`)}
           </section>
         </div>
-        <aside className="stack" style=${{ gap: '24px' }}>
-          <section className="panel panel-pad stack" aria-label="Your ratings">
-            <h2 className="panel-title">How it’s going</h2>
-            <div className="field"><span className="xs faint" style=${{ fontWeight: 500 }}>Difficulty</span><${TS.Seg} block label="Difficulty" value=${m.difficulty} onChange=${(v) => A.updateModule(m.id, { difficulty: v }, { replan: true })} options=${[{ value: 1, label: 'Easy' }, { value: 2, label: 'Medium' }, { value: 3, label: 'Hard' }]} /></div>
-            <div className="field"><span className="xs faint" style=${{ fontWeight: 500 }}>Confidence</span><${TS.Seg} block label="Confidence" value=${m.confidence} onChange=${(v) => A.updateModule(m.id, { confidence: v }, { replan: true })} options=${[{ value: 1, label: 'Low' }, { value: 2, label: 'OK' }, { value: 3, label: 'High' }]} /></div>
+        <aside className="mod-side">
+          <section className="mod-section" aria-label="Your ratings">
+            <h2 className="h3">How it’s going</h2>
+            <div className="field"><span className="small muted">Difficulty</span><${TS.Seg} block label="Difficulty" value=${m.difficulty} onChange=${(v) => A.updateModule(m.id, { difficulty: v }, { replan: true })} options=${[{ value: 1, label: 'Easy' }, { value: 2, label: 'Medium' }, { value: 3, label: 'Hard' }]} /></div>
+            <div className="field"><span className="small muted">Confidence</span><${TS.Seg} block label="Confidence" value=${m.confidence} onChange=${(v) => A.updateModule(m.id, { confidence: v }, { replan: true })} options=${[{ value: 1, label: 'Low' }, { value: 2, label: 'OK' }, { value: 3, label: 'High' }]} /></div>
             <p className="xs faint">Changing these resizes future study for ${m.code}. You’ll see any moves before they happen.</p>
           </section>
-          <section className="panel panel-pad stack-sm" aria-label="Workload">
-            <h2 className="panel-title" style=${{ marginBottom: '6px' }}>Workload</h2>
+          <section className="mod-section" aria-label="Workload">
+            <h2 className="h3">Workload</h2>
             <dl className="kv"><dt>Classes</dt><dd className="mono small">${T.fmtHours(s.contact)} / week</dd>
               <dt>Study this week</dt><dd className="mono small">${T.fmtHours(s.planned)} planned</dd>
               <dt>ECTS guide</dt><dd className="mono small">≈ ${T.fmtHours(s.guide, 0)} / week</dd>

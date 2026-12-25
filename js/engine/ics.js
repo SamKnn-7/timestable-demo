@@ -135,7 +135,7 @@
     if (!String(text).trim()) throw new Error('That file is empty. Export your calendar again and upload the new file.');
     if (!/BEGIN:VCALENDAR/i.test(text)) throw new Error('That file isn’t a calendar. Upload the .ics file you exported.');
     const events = parseICS(text);
-    if (!events.length) throw new Error('That calendar has no dated events. In Loop, choose “All events” and a longer time period, then export again.');
+    if (!events.length) throw new Error('That calendar has no dated events. In Loop, choose “All events” and “Custom range”, then export again.');
     return events;
   }
 

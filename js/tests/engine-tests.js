@@ -258,6 +258,24 @@
     eq(code({ category: 'EEN1017', title: 'Report for MAR 2027 is due' }), 'EEN1017', 'a month is not a module');
     eq(code({ category: '', description: 'EEN1017 and EEN1019 students' }), 'MISC', 'two codes are not a match');
   });
+  test('Due, opening, closing, quiz and class events are told apart', () => {
+    const type = (title, hours = 0, extra = {}) => TS.ics.eventType({ summary: title, start: JAN13, end: JAN13 + hours * T.HOUR, ...extra });
+    eq(type('Assignment 1 is due'), 'due'); eq(type('Quiz 1 opens'), 'opens'); eq(type('Quiz 1 closes'), 'closes');
+    eq(type('Class test 2'), 'quiz'); eq(type('Class test 2', 1), 'quiz'); eq(type('Quiz 1', 48), 'closes', 'a quiz open for two days');
+    eq(type('EEN1017 Lecture', 2), 'class'); eq(type('EEN1017 Lab', 2), 'class'); eq(type('EEN1017', 2, { rrule: { FREQ: 'WEEKLY' } }), 'class', 'repeats');
+    eq(type('Chapter 3'), 'unsure'); eq(type('Guest speaker', 1), 'unsure'); eq(type('Opening the black box is due'), 'due');
+  });
+  test('An opening date is not a deadline, but sets when work can start', () => {
+    const imp = readFile(moodle({ uid: 'a', title: 'Quiz 1 opens', at: '20270118T090000Z' }, { uid: 'b', title: 'Quiz 1 closes', at: '20270122T170000Z' }, { uid: 'c', title: 'Forum opens', at: '20270119T090000Z' }));
+    eq(imp.assessments.length, 1); const a = imp.assessments[0];
+    eq(a.title, 'Quiz 1'); eq(a.kind, 'quiz'); eq(T.dateKey(a.opens), '2027-01-18'); eq(T.dateKey(a.due), '2027-01-22');
+    ok(imp.flags.some((f) => f.id === 'openings' && /Forum/.test(f.message)), 'the unmatched opening is mentioned');
+  });
+  test('Unclear events are marked so the review step can ask', () => {
+    const imp = readFile(moodle({ uid: 'a', title: 'Chapter 3', at: '20270118T090000Z' }, { uid: 'b', title: 'Report is due', at: '20270122T170000Z' }, { uid: 'c', title: 'Guest speaker', at: '20270119T090000Z', end: '20270119T100000Z' }));
+    eq(imp.assessments.filter((a) => a.unsure).map((a) => a.title).join(), 'Chapter 3');
+    eq(imp.classes.filter((c) => c.unsure).length, 1);
+  });
   test('An alarm inside an event does not change the event', () => {
     const ev = TS.ics.parseICS(moodle({ at: '20270212T235900Z' }).replace('END:VEVENT', 'BEGIN:VALARM\r\nDESCRIPTION:Reminder\r\nDURATION:PT15M\r\nEND:VALARM\r\nEND:VEVENT'));
     eq(ev.length, 1); eq(ev[0].description, ''); eq(ev[0].end, ev[0].start);

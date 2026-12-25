@@ -640,11 +640,11 @@
     return html`<div className="stack-sm">
       <div className="plan-week" role="img" aria-label=${'Hours per day: ' + days.map((x) => T.DOW[x.i] + ' ' + T.fmtHours(x.fixed) + ' fixed, ' + T.fmtHours(x.study) + ' study').join('; ')}>
         ${days.map((x) => html`<div key=${x.i} className="plan-day">
-          <div className="bars"><i className="s" style=${{ height: (x.study / max) * 100 + '%' }}></i><i className="c" style=${{ height: (x.fixed / max) * 100 + '%' }}></i></div>
+          <div className="bars"><i className="s pat-study" style=${{ height: (x.study / max) * 100 + '%' }}></i><i className="c" style=${{ height: (x.fixed / max) * 100 + '%' }}></i></div>
           <b>${T.fmtHours(x.fixed + x.study)}</b><span>${T.DOW[x.i]}</span>
         </div>`)}
       </div>
-      <div className="row xs faint" style=${{ gap: '16px' }}><span><span className="key key-class"></span>Classes and commitments</span><span><span className="key key-done"></span>Study</span></div>
+      <div className="row xs faint" style=${{ gap: '16px' }}><span><span className="key key-class"></span>Classes and commitments</span><span><span className="key key-done pat-study"></span>Study</span></div>
     </div>`;
   }
 

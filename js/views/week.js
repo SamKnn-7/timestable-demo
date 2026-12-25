@@ -199,14 +199,14 @@
       ${narrow ? html`<div className="agenda">
         ${!showPast && days.some((d) => T.sameDay(d, now)) && T.weekday(now) > 0 && html`<button className="btn btn-ghost btn-sm" style=${{ justifySelf: 'start' }} onClick=${() => setShowPast(true)}><${Icon} name="ChevronDown" />Show earlier days this week</button>`}
         ${days.filter((d) => showPast || !days.some((x) => T.sameDay(x, now)) || d >= T.dayStart(now)).map((d) => html`<section key=${d} className="agenda-day">
-          <div className="agenda-dayhead"><span className="h3" style=${{ color: T.sameDay(d, now) ? 'var(--accent)' : null }}>${T.fmtDate(d)}</span>${studyPlanned(d) > 0 && html`<span className="xs faint mono">${T.fmtDur(studyPlanned(d))} study</span>`}</div>
+          <div className="agenda-dayhead"><span className="h3" style=${{ color: T.sameDay(d, now) ? 'var(--accent)' : null }}>${T.fmtDate(d)}${T.sameDay(d, now) ? ' · Today' : ''}</span>${studyPlanned(d) > 0 && html`<span className="xs faint mono">${T.fmtDur(studyPlanned(d))} study</span>`}</div>
           <${TS.Timeline} st=${st} day=${d} now=${now} />
         </section>`)}</div>`
       : html`<div className="cal" style=${{ '--cols': days.length }}>
         <div className="cal-scroll" ref=${scrollRef}>
           <div className="cal-head">
             <div></div>
-            ${days.map((d, i) => html`<div key=${d} className=${cx('cal-dayhead', T.sameDay(d, now) && 'is-today')}>
+            ${days.map((d, i) => html`<div key=${d} className=${cx('cal-dayhead', T.sameDay(d, now) && 'is-today')} aria-current=${T.sameDay(d, now) ? 'date' : null}>
               <span className="dn">${T.DOW[T.weekday(d)]}</span><span className="dd">${new Date(d).getDate()}</span>
               ${studyPlanned(d) > 0 && html`<span className="dl" title="Study planned">${T.fmtDur(studyPlanned(d))}</span>`}
             </div>`)}

@@ -155,7 +155,7 @@
         <span><span className="display" style=${{ fontSize: '28px' }}>${T.fmtHours(done)}</span><span className="muted small"> of ${T.fmtHours(planned)} study done</span></span>
         ${status.startsWith('Behind') && html`<button className="btn btn-secondary btn-sm" onClick=${() => A.replan('You’re behind this week')}>Replan</button>`}
       </div>
-      <div className="track-days" role="img" aria-label="Planned and completed study per day">
+      <div className="track-days" role="img" aria-label=${'Study per day: ' + perDay.map((p, i) => T.DOW[i] + ' ' + T.fmtDur(p.planned) + ' planned, ' + T.fmtDur(p.done) + ' done').join('; ')}>
         ${perDay.map((p, i) => html`<div key=${i} className=${cx('track-day', T.sameDay(p.d, now) && 'is-today')}>
           <div className="bar" style=${{ height: Math.max(4, (p.planned / max) * 54) + 'px' }}><i style=${{ height: p.planned ? (p.done / p.planned) * 100 + '%' : 0 }}></i></div>
           <span>${T.DOW[i][0]}</span></div>`)}

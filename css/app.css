@@ -111,6 +111,10 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 ::selection { background: var(--accent-soft); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-1); }
+/* Keyboard focus: show it on hidden file inputs, inside scrolling panels, and clear of the sticky bars */
+label:has(> input[type="file"]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r-1); }
+.sheet-body:focus-visible { outline-offset: -2px; }
+@media (max-width: 980px) { html { scroll-padding: 88px 0 104px; } }
 .mono { font-family: var(--font-mono); font-feature-settings: "zero" 0; letter-spacing: -.01em; }
 .num { font-variant-numeric: tabular-nums; }
 .muted { color: var(--text-2); }
@@ -832,10 +836,6 @@ main a:not(.btn):not(.mod-card):not(.nav-item):hover, .link-btn:hover { backgrou
 .skip-link { position: fixed; left: 16px; top: 8px; z-index: 100; height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-2); background: var(--accent-fill); color: var(--on-accent); font-weight: 560; transform: translateY(-200%); }
 .skip-link:focus { transform: none; }
 main:focus { outline: none; }
-/* Keyboard focus: show it on hidden file inputs, inside scrolling panels, and clear of the sticky bars */
-label:has(> input[type="file"]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r-1); }
-.sheet-body:focus-visible { outline-offset: -2px; }
-@media (max-width: 980px) { html { scroll-padding: 88px 0 104px; } }
 
 /* Lists are rows on hairlines; cards are kept for the one thing that matters */
 .checks { display: block; border-top: 1px solid var(--line); }

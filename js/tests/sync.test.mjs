@@ -154,3 +154,24 @@ run('a plan from a newer version of the app is left alone', async (open) => {
   await a.sync.answer('browser'); a.set(2); await wait();
   assert.deepEqual([a.n(), api.row.data.version, api.saves], [2, 2, 0]);
 });
+run('a save whose answer got lost is not mistaken for another device', async (open) => {
+  const api = account({ data: plan(1), revision: 1 }), a = open(api);
+  await a.sync.start('ann');
+  const save = api.save;
+  api.save = async (...x) => { api.save = save; await save(...x); throw new Error('connection lost'); };
+  a.set(2); await wait(60); a.is('synced');
+  assert.deepEqual([api.row.data.n, api.row.revision], [2, 2]);
+});
+run('an emptied browser never empties the account when signing in', async (open) => {
+  const api = account({ data: plan(1), revision: 1 }), kept = {}, a = open(api, blank(), kept);
+  await a.sync.start('ann'); api.online = false; a.set(2); await a.sync.stop(); api.online = true;
+  const again = open(api, blank(), kept);
+  await again.sync.start('ann'); await wait(); again.is('synced');
+  assert.deepEqual([again.n(), api.row.data.n], [1, 1]);
+});
+run('stopping without saving sends nothing and forgets the account', async (open) => {
+  const api = account({ data: plan(1), revision: 1 }), a = open(api);
+  await a.sync.start('ann'); a.set(2);
+  await a.sync.stop({ save: false }); a.store.replace(blank()); await wait();
+  assert.deepEqual([api.saves, Object.keys(a.kept).length], [0, 0]);
+});

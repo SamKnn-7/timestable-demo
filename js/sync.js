@@ -18,6 +18,14 @@
 
   const started = (s) => !!s && (s.onboarded || (s.setup && s.setup.step !== 'welcome'));
 
+  /** Same content, whatever order the keys come back in. */
+  const same = (a, b) => {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = (x) => Object.keys(x).filter((k) => x[k] !== undefined);
+    return keys(a).length === keys(b).length && keys(a).every((k) => same(a[k], b[k]));
+  };
+
   TS.createSync = function createSync({ store, api, storage = TS.storage, delay = 2000, retryDelay = 30000, onChange = () => {} }) {
     let userId = null, run = 0; // `run` changes on every start and stop, so late answers from the last one are ignored
     let view = { status: 'off', question: null, account: null };
@@ -73,6 +81,8 @@
       } else if (note.revision === account.revision) {
         if (note.dirty) { show('saving'); later(delay); } else show('synced');
       } else if (!account.data || account.data.version !== VERSION) ask('reload');
+      // The last save arrived but its answer didn't, or both sides already match.
+      else if (same(account.data, local)) { remember({ revision: account.revision, dirty: false }); show('synced'); }
       // Safe to take when this browser has nothing the account hasn't seen. Deleting everything here counts as something.
       else if (note.revision == null ? !started(local) : !note.dirty) take(account);
       else ask('choose', account);
@@ -102,7 +112,8 @@
         run++; userId = id;
         const saved = storage.read(KEY);
         // A copy left by someone else, or by nobody, is treated as new here and never joined on silently.
-        note = saved && saved.userId === id ? saved : { userId: id, revision: null, dirty: started(store.get()) };
+        // An empty browser takes the account's plan. It must never empty the account, even if a note says it has changes.
+        note = saved && saved.userId === id && started(store.get()) ? saved : { userId: id, revision: null, dirty: started(store.get()) };
         remember({});
         unsubscribe = store.subscribe(changed);
         show('saving');
@@ -124,8 +135,17 @@
         show('saving');
         await push();
       },
-      /** Sign out. Resolves true when the account has everything, so it's safe to clear this browser. */
-      async stop() {
+      /** Sign out. Resolves true when the account has everything, so it's safe to clear this browser.
+          With save: false it stops at once and forgets the account: it was deleted, or signed out in another tab. */
+      async stop({ save = true } = {}) {
+        if (!save) {
+          run++; userId = null; clearTimeout(timer);
+          if (unsubscribe) unsubscribe();
+          unsubscribe = null;
+          storage.remove(KEY);
+          show('off');
+          return false;
+        }
         if (busy) await busy;
         if (userId && note.dirty && view.status !== 'ask') await push();
         const safe = !!userId && !note.dirty && view.status !== 'ask';

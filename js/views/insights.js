@@ -186,7 +186,7 @@
               <span className="v">${T.fmtHours(c.minutes)}</span><span className="v">${Math.round((c.minutes / data.total) * 100)}%</span></button>`)}
             ${data.list.length === 0 && html`<p className="small muted">Nothing to show for this week yet.</p>`}
           </div>
-          ${(() => { const c = data.list.find((x) => x.id === selected); if (!c) return html`<p className="xs faint">Outer ring: Monday to Sunday, hour by hour. Solid is fixed time and tint is study.</p>`;
+          ${(() => { const c = data.list.find((x) => x.id === selected); if (!c) return html`<p className="xs faint">Inner ring: clockwise from the top, in the order of this list. Outer ring: Monday to Sunday, hour by hour. Solid is fixed time and tint is study.</p>`;
             return html`<div className="breakdown"><b>${c.module ? c.label + ' ' + c.name : c.label}</b>
               ${[...c.items.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => html`<div key=${k} className="row-between"><span className="muted">${k}</span><span className="mono xs">${T.fmtHours(v)}</span></div>`)}
               ${c.module && html`<a className="small" href=${'#module-' + c.id.toLowerCase()}>Open ${c.label}</a>`}</div>`; })()}
@@ -200,8 +200,8 @@
         <section className="panel panel-pad stack-sm"><h2 className="panel-title" style=${{ marginBottom: '6px' }}>Load by day</h2>
           <div className="dayload">${dayTotals.map((tot, i) => { const d = T.addDays(ws, i), e = T.addDays(d, 1); const cls = TS.sum(data.occ.filter((o) => o.source === 'class' && o.start >= d && o.start < e), (o) => (o.end - o.start) / T.MIN); const oth = TS.sum(data.occ.filter((o) => o.source !== 'class' && o.start >= d && o.start < e), (o) => (o.end - o.start) / T.MIN); const stu = tot - cls - oth;
             return html`<div key=${i} className="dayload-row"><span>${T.DOW[i]}</span><div className="bars" role="img" aria-label=${T.DOW_LONG[i] + ': ' + T.fmtHours(cls) + ' classes, ' + T.fmtHours(stu) + ' study, ' + T.fmtHours(oth) + ' other'}>
-              <i style=${{ width: (cls / loadMax) * 100 + '%', background: 'var(--text-2)' }}></i><i style=${{ width: (stu / loadMax) * 100 + '%', background: 'var(--accent)' }}></i><i style=${{ width: (oth / loadMax) * 100 + '%', background: 'var(--cat-soc)' }}></i></div><span className="v">${T.fmtHours(tot)}</span></div>`; })}</div>
-          <div className="row wrap xs faint" style=${{ gap: '14px', marginTop: '6px' }}><span><span className="cal-legend"><span className="sw" style=${{ background: 'var(--text-2)', borderColor: 'transparent' }}></span></span>Classes</span><span><span className="cal-legend"><span className="sw" style=${{ background: 'var(--accent)', borderColor: 'transparent' }}></span></span>Study</span><span><span className="cal-legend"><span className="sw" style=${{ background: 'var(--cat-soc)', borderColor: 'transparent' }}></span></span>Work & activities</span></div>
+              <i style=${{ width: (cls / loadMax) * 100 + '%', background: 'var(--text-2)' }}></i><i className="pat-study" style=${{ width: (stu / loadMax) * 100 + '%' }}></i><i className=${oth ? 'pat-other' : ''} style=${{ width: (oth / loadMax) * 100 + '%' }}></i></div><span className="v">${T.fmtHours(tot)}</span></div>`; })}</div>
+          <div className="row wrap xs faint" style=${{ gap: '14px', marginTop: '6px' }}><span><span className="cal-legend"><span className="sw" style=${{ background: 'var(--text-2)', borderColor: 'transparent' }}></span></span>Classes</span><span><span className="cal-legend"><span className="sw pat-study" style=${{ borderColor: 'transparent' }}></span></span>Study</span><span><span className="cal-legend"><span className="sw pat-other" style=${{ borderColor: 'transparent' }}></span></span>Work & activities</span></div>
         </section>
         <section className="panel panel-pad stack-sm"><h2 className="panel-title" style=${{ marginBottom: '6px' }}>Estimates vs reality</h2>
           ${estRows.length === 0 ? html`<p className="small muted">Log a few sessions with the time they really took, and this compares them with the plan by type of work. It needs at least three of a kind before it says anything.</p>`
@@ -210,7 +210,7 @@
           </tbody></table><span className="xs faint">* fewer than three sessions, so treat as a hint.</span>`}
         </section>
         <section className="panel panel-pad stack-sm"><h2 className="panel-title" style=${{ marginBottom: '6px' }}>Consistency, last 14 days</h2>
-          <div className="streak" role="img" aria-label="Logged study per day for the last 14 days">${days14.map((x) => html`<span key=${x.d} title=${T.fmtDate(x.d) + ': ' + (x.min ? T.fmtDur(x.min) : 'nothing logged')} style=${x.min ? { background: `color-mix(in oklab, var(--accent) ${Math.round(25 + (x.min / maxDay) * 75)}%, var(--track))` } : null}></span>`)}</div>
+          <div className="streak" role="img" aria-label=${'Logged study for the last 14 days: ' + (days14.filter((x) => x.min).map((x) => T.fmtDate(x.d) + ' ' + T.fmtDur(x.min)).join(', ') || 'nothing yet')}>${days14.map((x) => html`<span key=${x.d} title=${T.fmtDate(x.d) + ': ' + (x.min ? T.fmtDur(x.min) : 'nothing logged')} style=${x.min ? { background: `color-mix(in oklab, var(--accent) ${Math.round(25 + (x.min / maxDay) * 75)}%, var(--track))` } : null}></span>`)}</div>
           <p className="small muted">${logs.length ? 'Studied on ' + TS.plural(days14.filter((x) => x.min).length, 'day') + ' of the last 14, ' + T.fmtHours(TS.sum(days14, (x) => x.min)) + ' in total.' : 'Nothing logged yet. Each square fills in on days you check in study.'}</p>
         </section>
       </div>

@@ -98,6 +98,10 @@
     return diff;
   }
 
+  /* Student test measures (see js/engine/results.js). Optional in saved data, so older saves still load. */
+  const measure = (draft, key, value) => { const m = draft.measures || (draft.measures = {}); if (m[key] == null) m[key] = value; };
+  const count = (draft, key) => { const m = draft.measures || (draft.measures = {}); m[key] = (m[key] || 0) + 1; };
+
   const nextHue = (used, i) => HUES.find((h) => !used.has(h)) || HUES[i % HUES.length];
   /** An imported module as it is saved. */
   const savedModule = (m, hue, r = {}, include = true) => ({
@@ -113,7 +117,7 @@
 
     /* Setup */
     setup(patch) { store.set((d) => { Object.assign(d.setup, typeof patch === 'function' ? patch(d.setup) : patch); }); },
-    setupGo(step) { store.set((d) => { d.setup.step = step; if (!d.setup.visited.includes(step)) d.setup.visited.push(step); }); },
+    setupGo(step) { store.set((d) => { if (step !== 'welcome') measure(d, 'startedAt', Date.now()); d.setup.step = step; if (!d.setup.visited.includes(step)) d.setup.visited.push(step); }); },
     setupPrefs(patch) { store.set((d) => { Object.assign(d.setup.prefs, patch); }); },
     resetSetup() { store.set((d) => { d.setup = initialSetup(); }); },
 
@@ -155,7 +159,7 @@
         d.exceptions = []; d.blocks = []; d.tasks = []; d.sessions = []; d.log = []; d.proposal = null; d.active = null;
       });
       const plan = TS.engine.buildPlan(store.get(), Date.now());
-      store.set((d) => { applyPlan(d, plan); });
+      store.set((d) => { applyPlan(d, plan); measure(d, 'firstPlanAt', Date.now()); });
       return plan;
     },
     enterApp() { store.set((d) => { d.onboarded = true; }); TS.go('today'); },
@@ -165,11 +169,12 @@
     acceptProposal() {
       const p = store.get().proposal;
       if (!p) return;
-      store.set((d) => { applyPlan(d, p.plan); d.proposal = null; });
+      store.set((d) => { applyPlan(d, p.plan); d.proposal = null; count(d, 'accepted'); });
       TS.toast('Plan updated. ' + TS.plural(p.diff.changes.length, 'change') + ' applied.', { tone: 'ok' });
     },
     rejectProposal() {
-      store.set((d) => { d.proposal = null; });
+      if (!store.get().proposal) return;
+      store.set((d) => { d.proposal = null; count(d, 'rejected'); });
       TS.toast('Kept your current plan. Nothing was moved.');
     },
     hideProposal() { store.set((d) => { if (d.proposal) d.proposal.open = false; }); },
@@ -347,6 +352,13 @@
     },
     answerHearLater(yes) { store.set((d) => { if (d.priceTest) d.priceTest.hearLater = yes; }); },
 
+    /* Student test */
+    /** Note that the student has the app open, if this is the week that counts. */
+    recordVisit(now = Date.now()) {
+      const m = store.get().measures;
+      if (TS.results.inWeek2(m, now) && !m.week2) store.set((d) => { measure(d, 'week2', true); });
+    },
+
     /* Demo controls */
     simulateLoopChange() {
       const st = store.get();
@@ -363,6 +375,11 @@
     },
   };
   TS.actions = A;
+  // A tab restored in the background is not a visit, so wait until it is on screen.
+  const visited = () => { if (document.visibilityState === 'visible') A.recordVisit(); };
+  visited();
+  document.addEventListener('visibilitychange', visited);
+  window.addEventListener('focus', visited);
   // Deleted in another tab: clear this one too, or its next change would save the old data again.
   window.addEventListener('storage', (e) => { if (e.key === TS.brand.storageKey && e.newValue === null) A.resetAll(); });
 })();

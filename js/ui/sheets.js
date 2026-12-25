@@ -142,6 +142,7 @@
       ${mode === 'move' && html`<section className="panel panel-pad stack" style=${{ gap: '10px' }}>
         <div className="row wrap"><input className="input" type="date" aria-label="New day" style=${{ width: '170px' }} value=${day} onChange=${(e) => e.target.value && setDay(e.target.value)} />
           <${TS.TimeInput} label="New start" value=${start} onChange=${setStart} /><span className="faint">–</span><${TS.TimeInput} label="New end" value=${end} onChange=${setEnd} invalid=${newEnd <= newStart} /></div>
+        ${newEnd <= newStart && html`<div className="field-error" role="alert">The end must be after the start.</div>`}
         <div className="field"><label className="field-label" htmlFor="om-note">Note (optional)</label><input id="om-note" className="input" value=${note} placeholder="e.g. Lab swapped with Group B" onChange=${(e) => setNote(e.target.value)} /></div>
         <div><button className="btn btn-primary btn-sm" disabled=${newEnd <= newStart} onClick=${() => { close(); A.moveOccurrence(occ, newStart, newEnd, note); }}>Save the new time</button></div>
       </section>`}
@@ -218,7 +219,7 @@
         <div className="field"><label className="field-label" htmlFor="at-mod">Module</label><select id="at-mod" className="select" value=${f.moduleId} onChange=${(e) => set({ moduleId: e.target.value, dependsOn: '' })}>${mods.map((m) => html`<option key=${m.id} value=${m.id}>${m.code} ${m.name}</option>`)}</select></div>
         <div className="field"><label className="field-label" htmlFor="at-type">Type</label><select id="at-type" className="select" value=${f.type} onChange=${(e) => set({ type: e.target.value })}>${['assignment', 'programming', 'problems', 'labreport', 'reading', 'revision'].map((k) => html`<option key=${k} value=${k}>${TS.typeLabel(k)}</option>`)}</select></div>
         <div className="field span-2"><${TS.Switch} id="at-hasdue" checked=${f.hasDue} onChange=${(v) => set({ hasDue: v })} label="It has a deadline" /></div>
-        ${f.hasDue && html`<div className="field"><span className="field-label">Deadline</span><div className="row"><input className="input" type="date" aria-label="Due date" value=${f.dueDay} min=${dateInputValue(now)} onChange=${(e) => e.target.value && set({ dueDay: e.target.value })} /><${TS.TimeInput} label="Due time" value=${f.dueTime} onChange=${(v) => set({ dueTime: v })} /></div></div>`}
+        ${f.hasDue && html`<div className="field"><span className="field-label">Deadline</span><div className="row wrap"><input className="input" type="date" aria-label="Due date" value=${f.dueDay} min=${dateInputValue(now)} onChange=${(e) => e.target.value && set({ dueDay: e.target.value })} /><${TS.TimeInput} label="Due time" value=${f.dueTime} onChange=${(v) => set({ dueTime: v })} /></div></div>`}
         ${f.hasDue && html`<div className="field"><label className="field-label" htmlFor="at-w">Weight <span className="faint" style=${{ fontWeight: 400 }}>(% of module, optional)</span></label><input id="at-w" className="input mono" inputMode="numeric" value=${f.weight} onChange=${(e) => set({ weight: e.target.value.replace(/[^\d.]/g, '') })} /></div>`}
         <div className="field"><span className="field-label">Estimated effort</span><${TS.Stepper} label="Estimate" value=${f.estimate} min=${15} max=${1800} step=${f.estimate >= 240 ? 60 : 15} format=${(v) => T.fmtDur(v)} onChange=${(v) => set({ estimate: v })} /><span className="field-hint">Your ratings for this module adjust future suggestions, not this number.</span></div>
         <div className="field"><label className="field-label" htmlFor="at-dep">Must come after <span className="faint" style=${{ fontWeight: 400 }}>(optional)</span></label><select id="at-dep" className="select" value=${f.dependsOn} onChange=${(e) => set({ dependsOn: e.target.value })}><option value="">Nothing</option>${deps.map((t) => html`<option key=${t.id} value=${t.id}>${t.title}</option>`)}</select></div>
@@ -260,6 +261,7 @@
         case 'task': return TS.TaskSheet ? html`<${TS.TaskSheet} key=${ov.key} ...${P} />` : null;
         case 'importAgain': return TS.ImportAgainSheet ? html`<${TS.ImportAgainSheet} key=${ov.key} ...${P} />` : null;
         case 'upgrade': return TS.UpgradeDialog ? html`<${TS.UpgradeDialog} key=${ov.key} ...${P} />` : null;
+        case 'shareResults': return html`<${TS.ShareResultsDialog} key=${ov.key} />`;
         default: return null;
       }
     }

@@ -99,10 +99,12 @@
           <div className="row-between"><span className="small"><b>${meta.name}</b></span><span className="xs faint mono">${idx + 1} / ${STEPS.length}</span></div>
           <${TS.Meter} value=${(idx + 1) / STEPS.length} thin label="Setup progress" />
         </div>
-        <div className="setup-body">${children}</div>
+        <div className="setup-body">${children}
+          <p className="xs faint" style=${{ marginTop: '24px' }}>Testing the app and stopping here? <button type="button" className="link-btn" onClick=${() => TS.openOverlay('shareResults')}>Share my test results</button></p>
+        </div>
         ${!hideFoot && html`<div className="setup-foot"><div className="setup-foot-inner">
           ${onBack ? html`<button className="btn btn-ghost" onClick=${onBack}><${Icon} name="ArrowLeft" />Back</button>` : null}
-          <span className="note">${note}</span>
+          <span className=${cx('note', nextDisabled && 'is-needed')} aria-live="polite">${note}</span>
           <button className="btn btn-primary" onClick=${onNext} disabled=${nextDisabled}>${nextLabel}<${Icon} name="ArrowRight" /></button>
         </div></div>`}
       </main>
@@ -260,7 +262,7 @@
     return html`<div className="connect">
       <div className="field">
         <label className="field-label" htmlFor="feed-url">Calendar link</label>
-        <div className="row">
+        <div className="row feed-row">
           <input id="feed-url" className="input grow mono" style=${{ fontSize: '12.5px' }} placeholder="https://… or webcal://…" value=${url} onChange=${(e) => setUrl(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && read()} aria-invalid=${err ? 'true' : 'false'} />
           <button className="btn btn-primary" onClick=${read} disabled=${busy}>${busy ? 'Reading…' : 'Read calendar'}</button>
         </div>
@@ -345,10 +347,21 @@
       { id: 'manual', icon: 'Pencil', title: 'Enter by hand', desc: 'Add each class yourself. Fine for a small timetable.' },
     ];
     const imp = su.imported;
+    // Radio buttons are one Tab stop; the arrow keys move between them.
+    const open = choices.filter((c) => !c.disabled);
+    const stop = open.some((c) => c.id === su.source) ? su.source : open[0].id;
+    const onArrow = (e) => {
+      const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (!by) return;
+      e.preventDefault();
+      const next = open[(open.findIndex((c) => c.id === stop) + by + open.length) % open.length];
+      A.setup({ source: next.id });
+      e.currentTarget.querySelector('[data-source="' + next.id + '"]').focus();
+    };
     return html`<${Frame} step="source" onBack=${() => A.setupGo('uni')} onNext=${() => A.setupGo('review')} nextDisabled=${!imp} note=${imp ? 'Ready: ' + TS.plural(imp.modules.length, 'module') + ', ' + imp.classes.length + ' classes' : 'Import a timetable to continue'}>
       <${Head} title="Import your timetable">Pick one source. You check everything on the next screen before it’s saved.<//>
-      <div className="choice-grid" role="radiogroup" aria-label="Timetable source">
-        ${choices.map((c) => html`<button key=${c.id} type="button" role="radio" className="choice" aria-checked=${su.source === c.id} disabled=${c.disabled}
+      <div className="choice-grid" role="radiogroup" aria-label="Timetable source" onKeyDown=${onArrow}>
+        ${choices.map((c) => html`<button key=${c.id} type="button" role="radio" className="choice" data-source=${c.id} tabIndex=${c.id === stop ? 0 : -1} aria-checked=${su.source === c.id} disabled=${c.disabled}
           style=${c.disabled ? { opacity: 0.5, cursor: 'not-allowed' } : null} onClick=${() => !c.disabled && A.setup({ source: c.id })}>
           <span className="choice-icon"><${Icon} name=${c.icon} size=${17} /></span>
           <span><span className="choice-title">${c.title}${c.badge && html`<span className="badge badge-warn">${c.badge}</span>`}</span>
@@ -435,10 +448,10 @@
           return html`<div key=${m.code} className=${cx('modgroup m', off && 'excluded')} style=${{ '--h': hue }}>
             <div className="modgroup-head">
               <span className="pip pip-lg"></span><span className="mono" style=${{ fontWeight: 600 }}>${m.code}</span><span className="name grow">${m.name}</span>
-              <span className="xs faint">${m.ects ? m.ects + ' ECTS' : 'Credits not confirmed'}${m.lecturer ? ' · ' + m.lecturer : ''}</span>
+              <span className="ects xs faint">${m.ects ? m.ects + ' ECTS' : 'Credits not confirmed'}${m.lecturer ? ' · ' + m.lecturer : ''}</span>
               <${TS.Switch} id=${'inc-' + m.code} checked=${!off} onChange=${() => toggle('excludedModules', m.code)} label=${html`<span className="sr-only">Include ${m.code}</span>`} />
             </div>
-            ${cls.length > 0 && html`<div className="table-scroll"><table className="imp-table">
+            ${cls.length > 0 && html`<div className="table-scroll"><table className="imp-table imp-classes">
               <thead><tr><th style=${{ width: '28px' }}><span className="sr-only">Include</span></th><th>Type</th><th>Day</th><th>Time</th><th>Room</th><th>Weeks</th><th><span className="sr-only">Edit</span></th></tr></thead>
               <tbody>${cls.map((c) => {
                 const ex = su.excludedClasses.includes(c.id);
@@ -450,12 +463,12 @@
                   <input className="input" style=${{ width: '110px', height: '32px' }} aria-label="Room" placeholder="Room" value=${c.room || ''} onChange=${(e) => updClass(c.id, { room: e.target.value || null })} />
                   <button className="btn btn-secondary btn-sm" disabled=${T.toMin(c.end) <= T.toMin(c.start)} onClick=${() => setEditing(null)}>Done</button></div></td></tr>`;
                 return html`<tr key=${c.id} className=${ex || off ? 'off' : ''}>
-                  <td><input type="checkbox" checked=${!ex} disabled=${off} aria-label=${'Include ' + m.code + ' ' + c.kind} onChange=${() => toggle('excludedClasses', c.id)} /></td>
+                  <td><label className="tick"><input type="checkbox" checked=${!ex} disabled=${off} aria-label=${'Include ' + m.code + ' ' + c.kind + ', ' + DAYS[v.day] + ' ' + v.start} onChange=${() => toggle('excludedClasses', c.id)} /></label></td>
                   <td>${TS.model.KIND_LABEL[c.kind]}${c.userEdited && html` <span className="badge badge-outline">Edited</span>`}</td>
                   <td>${DAYS[v.day]}</td><td className="time">${v.start}–${v.end}</td>
                   <td>${c.room || html`<span className="badge badge-warn">TBC</span>`}</td>
                   <td className="small">${v.weeks === 'all' && c.flag && c.flag.type === 'choice' ? html`<span className="badge badge-warn">Choose above</span>` : TS.model.weeksLabel(v.weeks)}</td>
-                  <td style=${{ textAlign: 'right' }}><button className="btn btn-ghost btn-icon btn-sm" aria-label=${'Edit ' + m.code + ' ' + c.kind} onClick=${() => setEditing(c.id)}><${Icon} name="Pencil" size=${14} /></button></td>
+                  <td style=${{ textAlign: 'right' }}><button className="btn btn-ghost btn-icon btn-sm" aria-label=${'Edit ' + m.code + ' ' + c.kind + ', ' + DAYS[v.day] + ' ' + v.start} onClick=${() => setEditing(c.id)}><${Icon} name="Pencil" size=${14} /></button></td>
                 </tr>`;
               })}</tbody>
             </table></div>`}
@@ -475,13 +488,13 @@
 
       ${deadlines.length > 0 && html`<section className="stack" aria-label="Deadlines">
         <div className="section-title"><h2 className="h3">Deadlines</h2><span className="small faint">Untick anything you don’t need to plan for</span></div>
-        <div className="modgroup"><div className="table-scroll"><table className="imp-table">
+        <div className="modgroup"><div className="table-scroll"><table className="imp-table imp-deadlines">
           <thead><tr><th style=${{ width: '28px' }}><span className="sr-only">Include</span></th><th>Deadline</th><th>Due</th><th>Module</th><th>Weight</th></tr></thead>
           <tbody>${deadlines.map((a) => {
             const off = su.excludedModules.includes(a.moduleId);
             const out = off || skipped(a);
             return html`<tr key=${a.id} className=${out ? 'off' : ''}>
-              <td><input type="checkbox" checked=${!out} disabled=${off || su.resolutions['kind-' + a.id] === 'skip'} aria-label=${'Include ' + a.title} onChange=${() => toggle('excludedDeadlines', a.id)} /></td>
+              <td><label className="tick"><input type="checkbox" checked=${!out} disabled=${off || su.resolutions['kind-' + a.id] === 'skip'} aria-label=${'Include ' + a.title} onChange=${() => toggle('excludedDeadlines', a.id)} /></label></td>
               <td>${a.title}${a.source === 'file' && a.note && html`<div className="xs" style=${{ color: 'var(--warn)' }}>${a.note}</div>`}</td>
               <td className="time">${T.fmtWhen(a.due)}</td>
               <td>${a.source === 'file' && (a.moduleId === 'MISC' || a.moduleAnswered) ? html`<select className="select" style=${{ width: '170px', height: '32px' }} aria-label=${'Module for ' + a.title} disabled=${out} value=${a.moduleAnswered ? a.moduleId : ''} onChange=${(e) => e.target.value && setModule(a.id, e.target.value)}>
@@ -640,11 +653,11 @@
     return html`<div className="stack-sm">
       <div className="plan-week" role="img" aria-label=${'Hours per day: ' + days.map((x) => T.DOW[x.i] + ' ' + T.fmtHours(x.fixed) + ' fixed, ' + T.fmtHours(x.study) + ' study').join('; ')}>
         ${days.map((x) => html`<div key=${x.i} className="plan-day">
-          <div className="bars"><i className="s" style=${{ height: (x.study / max) * 100 + '%' }}></i><i className="c" style=${{ height: (x.fixed / max) * 100 + '%' }}></i></div>
+          <div className="bars"><i className="s pat-study" style=${{ height: (x.study / max) * 100 + '%' }}></i><i className="c" style=${{ height: (x.fixed / max) * 100 + '%' }}></i></div>
           <b>${T.fmtHours(x.fixed + x.study)}</b><span>${T.DOW[x.i]}</span>
         </div>`)}
       </div>
-      <div className="row xs faint" style=${{ gap: '16px' }}><span><span className="key key-class"></span>Classes and commitments</span><span><span className="key key-done"></span>Study</span></div>
+      <div className="row xs faint" style=${{ gap: '16px' }}><span><span className="key key-class"></span>Classes and commitments</span><span><span className="key key-done pat-study"></span>Study</span></div>
     </div>`;
   }
 
@@ -741,6 +754,15 @@
 
   function SetupView() {
     const step = TS.useStore((s) => s.setup.step);
+    const last = useRef(step);
+    // Each step starts at its heading, not wherever the previous step was scrolled to.
+    useEffect(() => {
+      if (last.current === step) return;
+      last.current = step;
+      window.scrollTo(0, 0);
+      const h = document.querySelector('main h1');
+      if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+    }, [step]);
     switch (step) {
       case 'uni': return html`<${StepUni} />`;
       case 'source': return html`<${StepSource} />`;

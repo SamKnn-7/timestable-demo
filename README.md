@@ -8,7 +8,7 @@ deadlines and personal commitments into a weekly study plan, and keeps it workin
 - **Easiest:** open `index.html` in a browser (needs internet for fonts and the React/htm/Lucide CDN scripts).
 - **Recommended:** serve the folder so the sample calendar feed can be fetched:
   `python -m http.server 5173`, then open http://localhost:5173
-- **Tests:** open `tests.html` (88 checks on the scheduling engine, dates, ICS import, analytics, the price test and the published ECE2 timetable).
+- **Tests:** open `tests.html` (95 checks on the scheduling engine, dates, ICS import, analytics, the price test and the published ECE2 timetable).
 
 To restart the demo, use **Demo → Start setup again** (top of Today/Week) or **Preferences → Delete everything**.
 
@@ -47,6 +47,7 @@ The second sample course (Computer Science, Year 2) and the calendar-file path
   preferences, spreading, breaks, daily limits, flex reserve, unfit reporting with reasons,
   a minimal replan that moves only what a change affects, and a diff for accept/reject.
 - `js/engine/ics.js`: link checks, ICS parsing, and conversion to weekly classes.
+- `js/engine/results.js`: the five student-test measures and the exact text of the results file.
 - `js/state.js`: app state and every action (check-ins, moves, replans, preferences).
 - `js/views/*`: Setup, Today, Week, Tasks, Import, Modules, Insights, Explore, Preferences, Upgrade.
 - `css/app.css`: the design system (tokens for dark and light, module colour model, components).

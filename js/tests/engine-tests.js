@@ -609,6 +609,52 @@
     A.resetAll(); eq(saved(), undefined);
   }));
 
+  /* ---------- student test results ---------- */
+  const PLAN_AT = d27(1, 13, '10:20');
+  const tester = (extra = {}) => ({ onboarded: true, setup: { visited: ['welcome', 'uni', 'source'] }, log: [], measures: { startedAt: d27(1, 13, '10:14'), firstPlanAt: PLAN_AT }, ...extra });
+  const result = (st, label, now = d27(1, 14)) => TS.results.rows(st, now).find((r) => r[0] === label)[1];
+  test('Test results hold five measures and nothing personal', () => {
+    const st = tester({ profile: { name: 'Aoife Test' }, modules: [{ code: 'EEN1017', name: 'Circuits' }], log: [{ sessionId: 's1', status: 'done', moduleId: 'EEN1017' }] });
+    eq(TS.results.rows(st, d27(1, 14)).length, 5);
+    const f = TS.results.file(st, d27(1, 14));
+    eq(f.filename, TS.brand.name.toLowerCase() + '-test-results-2027-01-14.txt');
+    ok(!/Aoife|EEN1017|Circuits|10:/.test(f.text), f.text);
+  });
+  test('Time to first plan runs from the start of setup', () => {
+    eq(result(tester(), 'Time to first plan'), '6 minutes');
+    eq(result(tester({ measures: undefined }), 'Time to first plan'), 'not recorded', 'set up before measuring existed');
+    eq(result(tester({ onboarded: false, measures: { startedAt: 1 } }), 'Time to first plan'), 'no plan yet');
+  });
+  test('Unfinished setup says how far the student got', () => {
+    eq(result(tester(), 'Setup finished'), 'yes');
+    eq(result(tester({ onboarded: false }), 'Setup finished'), 'no, got as far as "Timetable"');
+  });
+  test('Only sessions marked done are counted, once each', () => {
+    const log = [['a', 'done'], ['a', 'done'], ['b', 'partial'], ['c', 'missed'], ['d', 'done']].map(([sessionId, status]) => ({ sessionId, status }));
+    eq(result(tester({ log }), 'Study sessions marked done'), '2');
+  });
+  test('Week 2 is days 7 to 13 after the first plan', () => {
+    const m = tester().measures;
+    [[19, false], [20, true], [26, true], [27, false]].forEach(([d, want]) => eq(TS.results.inWeek2(m, d27(1, d, '09:00')), want, d + ' Jan'));
+    const label = 'Came back in week 2';
+    eq(result(tester(), label, d27(1, 19)), 'too early to say');
+    eq(result(tester(), label, d27(1, 27)), 'no');
+    eq(result(tester({ measures: { ...m, week2: true } }), label, d27(2, 20)), 'yes');
+  });
+  test('The price answer is a separate section, only when there is one', () => {
+    ok(!TS.results.file(tester(), NOW).text.includes('Price'));
+    ok(TS.results.file(tester({ priceTest: { price: '€3', at: 1, hearLater: null } }), NOW).text.endsWith('\nPrice test\nPressed upgrade at: €3\nWants to hear about paid plans: not answered\n'));
+  });
+  test('Accepting and rejecting a plan change are both counted', () => {
+    const before = TS.store.get();
+    const proposal = { plan: { tasks: [], sessions: [], buffers: [], report: null }, diff: { changes: [] } };
+    try {
+      for (const act of ['acceptProposal', 'rejectProposal', 'rejectProposal']) { TS.store.set((d) => { d.proposal = proposal; }); TS.actions[act](); }
+      TS.actions.rejectProposal(); // nothing waiting, so nothing to count
+      eq(result(TS.store.get(), 'Plan changes'), '1 accepted, 2 rejected');
+    } finally { TS.store.replace(before); }
+  });
+
   /* ---------- render ---------- */
   const passed = results.filter((r) => r.ok).length;
   const el = document.getElementById('results');

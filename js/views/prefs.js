@@ -18,7 +18,7 @@
       <${TS.DayStrip} p=${p} />
       <div className="form-grid">
         <div className="field"><span className="field-label">Sleep</span><div className="row"><${TS.TimeInput} label="Bedtime" value=${p.sleep} onChange=${(v) => set({ sleep: v })} /><span className="faint small">to</span><${TS.TimeInput} label="Wake up" value=${p.wake} onChange=${(v) => set({ wake: v })} /></div></div>
-        <div className="field"><span className="field-label">Study window</span><div className="row"><${TS.TimeInput} label="Earliest study" value=${p.dayStart} onChange=${(v) => set({ dayStart: v })} /><span className="faint small">to</span><${TS.TimeInput} label="Latest study" value=${p.dayEnd} invalid=${bad} onChange=${(v) => set({ dayEnd: v })} /></div></div>
+        <div className="field"><span className="field-label">Study window</span><div className="row"><${TS.TimeInput} label="Earliest study" value=${p.dayStart} onChange=${(v) => set({ dayStart: v })} /><span className="faint small">to</span><${TS.TimeInput} label="Latest study" value=${p.dayEnd} invalid=${bad} onChange=${(v) => set({ dayEnd: v })} /></div>${bad && html`<span className="field-error" role="alert">End the window at least an hour after it starts.</span>`}</div>
         <div className="field span-2"><span className="field-label">Best focus</span><div className="chip-row">${[['morning', 'Mornings'], ['afternoon', 'Afternoons'], ['evening', 'Evenings']].map(([v, l]) => html`<button key=${v} type="button" className="chip" aria-pressed=${p.focus.includes(v)} onClick=${() => set({ focus: p.focus.includes(v) ? p.focus.filter((x) => x !== v) : [...p.focus, v] })}>${l}</button>`)}</div></div>
         <div className="field"><span className="field-label">Session length</span><${TS.Seg} label="Session length" value=${p.sessionLen} onChange=${(v) => set({ sessionLen: v })} options=${[{ value: 25, label: '25 min' }, { value: 50, label: '50 min' }, { value: 90, label: '90 min' }]} /></div>
         <div className="field"><span className="field-label">Most study in one day</span><${TS.Stepper} label="Daily limit" value=${p.maxStudyMin} min=${60} max=${480} step=${30} format=${(v) => T.fmtDur(v)} onChange=${(v) => set({ maxStudyMin: v })} /></div>
@@ -63,10 +63,7 @@
     };
     const download = () => {
       const file = TS.exportData(st);
-      const url = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: file.filename });
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      TS.downloadText(file, 'application/json');
       TS.toast('Your data is in ' + file.filename + '.', { tone: 'ok' });
     };
     const n = st.notifications;
@@ -101,6 +98,9 @@
         <${Section} title="Your data" desc="Stored only in this browser (local storage). Clearing site data removes it.">
           <div className="row wrap"><button className="btn btn-primary btn-sm" onClick=${download}><${Icon} name="FileText" />Export my data</button><button className="btn btn-secondary btn-sm" onClick=${() => setShowData(!showData)}>${showData ? 'Hide' : 'Show'} my data as JSON</button>${showData && html`<button className="btn btn-secondary btn-sm" onClick=${copy}><${Icon} name="Copy" />Copy</button>`}</div>
           ${showData && html`<pre id="data-box" className="codebox">${json}</pre>`}
+        <//>
+        <${Section} title="Test results" desc="For students testing the app. Counted on this device and never sent by itself.">
+          <div><button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('shareResults')}><${Icon} name="FileText" />Share my test results</button></div>
         <//>
         <${Section} title="Delete everything" desc="Removes your timetable, tasks, check-ins and preferences from this browser.">
           <div className="field" style=${{ maxWidth: '360px' }}><label className="field-label" htmlFor="del-confirm">Type DELETE to confirm</label><input id="del-confirm" className="input mono" value=${confirmDel} onChange=${(e) => setConfirmDel(e.target.value)} /></div>

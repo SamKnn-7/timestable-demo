@@ -172,7 +172,7 @@
   TS.toast = (message, opts = {}) => {
     const id = TS.uid('t');
     toastStore.set((list) => [...list.slice(-2), { id, message, tone: opts.tone || 'info', action: opts.action || null }]);
-    setTimeout(() => toastStore.set((list) => list.filter((t) => t.id !== id)), opts.duration || 4200);
+    setTimeout(() => toastStore.set((list) => list.filter((t) => t.id !== id)), opts.duration || (opts.action ? 10000 : 4200));
   };
   TS.dismissToast = (id) => toastStore.set((list) => list.filter((t) => t.id !== id));
   TS.useToasts = () => TS.useSyncExternalStore(toastStore.subscribe, toastStore.get);

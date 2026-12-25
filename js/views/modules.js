@@ -28,8 +28,8 @@
         <div className="page-actions"><a className="btn btn-secondary btn-sm" href="#explore"><${Icon} name="Compass" />${st.semester && st.semester.official ? 'Module reviews' : 'Explore next year\u2019s modules'}</a></div>
       </header>
       <div className="mod-grid">
-        ${mods.map((m) => { const s = moduleStats(st, m, now); return html`<a key=${m.id} href=${'#module-' + m.id.toLowerCase()} className="mod-card m" style=${{ '--h': m.hue, opacity: m.include === false ? 0.5 : 1 }}>
-          <div className="row-between"><span className="row" style=${{ gap: '8px' }}><span className="pip pip-lg"></span><span className="mcode" style=${{ fontSize: '12.5px' }}>${m.code}</span></span><span className="xs faint">${m.ects} ECTS</span></div>
+        ${mods.map((m) => { const s = moduleStats(st, m, now); return html`<a key=${m.id} href=${'#module-' + m.id.toLowerCase()} className=${cx('mod-card m', m.include === false && 'is-out')} style=${{ '--h': m.hue }}>
+          <div className="row-between"><span className="row" style=${{ gap: '8px' }}><span className="pip pip-lg"></span><span className="mcode" style=${{ fontSize: '12.5px' }}>${m.code}</span></span>${m.include === false ? html`<span className="badge">Not in your plan</span>` : html`<span className="xs faint">${m.ects} ECTS</span>`}</div>
           <div><div className="mod-name">${m.name}</div><div className="xs faint" style=${{ marginTop: '3px' }}>${m.lecturer || 'Lecturer not listed'}</div></div>
           <div className="mod-stats"><div><b>${T.fmtHours(s.contact)}</b>classes / wk</div><div><b>${T.fmtHours(s.planned)}</b>study this wk</div><div><b>${['', 'Low', 'OK', 'High'][m.confidence]}</b>confidence</div></div>
           <div className="xs muted" style=${{ borderTop: '1px solid var(--line)', paddingTop: '10px' }}>${s.next ? html`Next: ${s.next.title} · <span className="mono">${T.fmtWhen(s.next.due, now)}</span>` : 'No upcoming deadlines'}</div>
@@ -45,10 +45,10 @@
     if (!topics.length) return null;
     const t = topics[i % topics.length];
     return html`<div className="stack-sm">
-      <button type="button" className=${cx('flashcard', flip && 'flipped')} onClick=${() => setFlip(!flip)} aria-label=${flip ? 'Show prompt' : 'Show answer guide'}>
+      <button type="button" className=${cx('flashcard', flip && 'flipped')} onClick=${() => setFlip(!flip)}>
         <div className="flashcard-inner">
-          <div className="flashcard-face"><span><span className="xs faint" style=${{ display: 'block', marginBottom: '6px' }}>Explain from memory</span><b>${t}</b></span></div>
-          <div className="flashcard-face back m" style=${{ '--h': m.hue }}>Check yourself against your notes: the definition, one worked example, and one mistake people make. Mark what you missed.</div>
+          <div className="flashcard-face" aria-hidden=${flip}><span><span className="xs faint" style=${{ display: 'block', marginBottom: '6px' }}>Explain from memory</span><b>${t}</b></span></div>
+          <div className="flashcard-face back m" aria-hidden=${!flip} style=${{ '--h': m.hue }}>Check yourself against your notes: the definition, one worked example, and one mistake people make. Mark what you missed.</div>
         </div>
       </button>
       <div className="row-between"><span className="xs faint mono">${(i % topics.length) + 1} / ${topics.length}</span>
@@ -119,13 +119,13 @@
       </header>
       <div className="mod-layout">
         <div className="stack" style=${{ gap: '28px' }}>
-          <section className="mod-section"><h2 className="h3">Weekly classes</h2>
+          <section className="mod-section is-classes"><h2 className="h3">Weekly classes</h2>
             <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Type</th><th>Day</th><th>Time</th><th>Room</th><th>Runs</th></tr></thead>
-              <tbody>${classes.map((c) => html`<tr key=${c.id} style=${{ opacity: c.include === false ? 0.5 : 1 }}><td>${TS.model.KIND_LABEL[c.kind]}</td><td>${T.DOW_LONG[c.day]}</td><td className="mono">${c.start}–${c.end}</td><td>${c.room || html`<span className="badge badge-warn">TBC</span>`}</td><td className="small muted">${TS.model.weeksLabel(c.weeks)}</td></tr>`)}</tbody></table></div>
+              <tbody>${classes.map((c) => html`<tr key=${c.id} className=${c.include === false ? 'is-out' : ''}><td>${TS.model.KIND_LABEL[c.kind]}${c.include === false && html` <span className="badge">Not in your plan</span>`}</td><td>${T.DOW_LONG[c.day]}</td><td className="mono">${c.start}–${c.end}</td><td>${c.room || html`<span className="badge badge-warn">TBC</span>`}</td><td className="small muted">${TS.model.weeksLabel(c.weeks)}</td></tr>`)}</tbody></table></div>
           </section>
           <section className="mod-section"><div className="section-title"><h2 className="h3">Assessments</h2><span className="small faint">${weightKnown ? weightKnown + '% of weighting known' : 'Weighting unknown'}</span></div>
             ${assessments.length === 0 ? html`<${TS.Empty} icon="FileText" title="No assessments found" action=${html`<button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('addTask', { moduleId: m.id })}>Add a deadline</button>`}>${incomplete ? 'The module page couldn’t be fully read, so deadlines may be missing.' : 'Add deadlines as they’re announced.'}<//>` : html`
-            <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Assessment</th><th>Due</th><th>Weight</th><th>Status</th></tr></thead>
+            <div className="tbl-wrap"><table className="tbl tbl-assess"><thead><tr><th>Assessment</th><th>Due</th><th>Weight</th><th>Status</th></tr></thead>
               <tbody>${assessments.map((a) => html`<tr key=${a.id}><td><span style=${{ fontWeight: 560 }}>${a.title}</span>${a.notInLoop && html`<div className="xs muted">No longer in Loop</div>`}${a.note && html`<div className="xs faint">${a.note}</div>`}</td>
                 <td className="mono">${a.week && a.due <= now ? html`<span className="faint">Week ${a.week}</span>` : a.due ? T.fmtWhen(a.due, now) : html`<span className="faint">${a.kind === 'lab-report' && !a.undated ? 'After each lab' : 'Not published'}</span>`}</td>
                 <td><input className="input mono" style=${{ width: '70px', height: '30px', fontSize: '12px' }} aria-label=${'Weight of ' + a.title} inputMode="numeric" placeholder="?" value=${a.weight != null ? a.weight : ''} onChange=${(e) => { const v = e.target.value.replace(/[^\d.]/g, ''); A.updateAssessment(a.id, { weight: v === '' ? null : Math.min(100, +v) }); }} /></td>

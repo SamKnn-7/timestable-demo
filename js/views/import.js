@@ -46,8 +46,8 @@
       }, res.modules);
     };
 
-    return html`<${TS.Sheet} onClose=${close} title="Import deadlines" eyebrow=${html`<${Icon} name="CalendarDays" size=${14} /><span>From a newer calendar file</span>`}
-      footer=${res && (total || res.back.length) ? html`<button className="btn btn-primary" disabled=${unnamed > 0} onClick=${save}><${Icon} name="Check" />Save these choices</button>
+    return html`<${TS.Sheet} onClose=${close} title="Import deadlines" eyebrow="From a newer calendar file"
+      footer=${res && (total || res.back.length) ? html`<button className="btn btn-primary" disabled=${unnamed > 0} onClick=${save}>Save these choices</button>
         <button className="btn btn-secondary" onClick=${close}>Cancel</button>${unnamed > 0 && html`<span className="small muted" role="status">Choose a module for ${TS.plural(unnamed, 'deadline')}.</span>`}` : null}>
       <div className="field">
         <label className="field-label" htmlFor="again-file">Calendar file</label>

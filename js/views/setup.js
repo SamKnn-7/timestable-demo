@@ -153,6 +153,9 @@
   }
 
   /* ---------------- Step 2: source ---------------- */
+  /** DCU's dates are published. For other universities, files and manual entry fall back to a guess. */
+  const knownSemester = (now = Date.now()) => (TS.store.get().setup.universityId === 'dcu' ? TS.dcuCalendar.datesFor(now) : null);
+
   function buildFromLoop(mods, tt, pages) {
     const pageBy = new Map(pages.map((p) => [p.code, p]));
     const modules = mods.map((m) => {
@@ -224,7 +227,7 @@
   function applyIcs(text, detail) {
     const events = TS.ics.parseICS(text);
     if (!events.length) throw new Error('No timed events were found in that calendar.');
-    const imp = TS.ics.toImport(events, Date.now());
+    const imp = TS.ics.toImport(events, Date.now(), { semester: knownSemester() });
     A.setup({ imported: { origin: 'ics', originDetail: detail, semester: imp.semester, modules: imp.modules, classes: imp.classes, assessments: [], flags: [...imp.flags, { type: 'info', id: 'no-deadlines', message: 'Calendar files only contain classes. Add deadlines in Tasks after setup, or connect Loop to read them from module pages.' }], eventCount: imp.eventCount }, resolutions: {}, excludedModules: [], excludedClasses: [] });
     TS.toast('Read ' + TS.plural(imp.eventCount, 'event') + ' into ' + imp.classes.length + ' weekly classes.', { tone: 'ok' });
   }
@@ -299,7 +302,7 @@
     const use = () => {
       const mods = new Map();
       for (const r of rows) if (!mods.has(r.code)) mods.set(r.code, { code: r.code, name: r.name.trim() || r.code, ects: 5, lecturer: null, hue: null, pageStatus: 'none' });
-      A.setup({ imported: { origin: 'manual', originDetail: 'Entered by hand', semester: { label: 'Semester', week1Start: T.addDays(T.weekStart(Date.now()), -8 * 7), teachingWeeks: 12 }, modules: [...mods.values()], classes: rows.map((r) => ({ id: r.id, module: r.code, kind: r.kind, day: +r.day, start: r.start, end: r.end, room: r.room || null, weeks: 'all' })), assessments: [], flags: [{ type: 'info', id: 'no-deadlines', message: 'Manual entry has no deadlines yet. Add them in Tasks after setup.' }] }, resolutions: {}, excludedModules: [], excludedClasses: [] });
+      A.setup({ imported: { origin: 'manual', originDetail: 'Entered by hand', semester: knownSemester() || { label: 'Semester', week1Start: T.addDays(T.weekStart(Date.now()), -8 * 7), teachingWeeks: 12 }, modules: [...mods.values()], classes: rows.map((r) => ({ id: r.id, module: r.code, kind: r.kind, day: +r.day, start: r.start, end: r.end, room: r.room || null, weeks: 'all' })), assessments: [], flags: [{ type: 'info', id: 'no-deadlines', message: 'Manual entry has no deadlines yet. Add them in Tasks after setup.' }] }, resolutions: {}, excludedModules: [], excludedClasses: [] });
       TS.toast('Using ' + TS.plural(rows.length, 'class', 'classes') + '.', { tone: 'ok' });
     };
     return html`<div className="connect">
@@ -363,6 +366,8 @@
     const done = choiceFlags.length - unresolved + infoFlags.filter((f) => acks[f.id]).length;
     const sem = imp.semester;
     const tw = TS.model.teachingWeek(sem, Date.now());
+    const week = TS.model.weekInfo(sem, Date.now());
+    const weekText = week.isBreak ? 'in reading week' : week.isBefore ? 'before teaching starts on ' + T.fmtDayMonth(sem.week1Start) : 'in teaching week ' + tw + ' of ' + sem.teachingWeeks;
     const updClass = (id, patch) => A.setup((d) => ({ imported: { ...d.imported, classes: d.imported.classes.map((c) => (c.id === id ? { ...c, ...patch, userEdited: true } : c)) } }));
     const updAssess = (id, patch) => A.setup((d) => ({ imported: { ...d.imported, assessments: d.imported.assessments.map((a) => (a.id === id ? { ...a, ...patch } : a)) } }));
     const toggle = (key, id) => A.setup((d) => ({ [key]: d[key].includes(id) ? d[key].filter((x) => x !== id) : [...d[key], id] }));
@@ -372,9 +377,10 @@
     return html`<${Frame} step="review" onBack=${() => A.setupGo('source')} onNext=${() => A.setupGo('routine')} nextDisabled=${unresolved > 0}
       note=${unresolved ? TS.plural(unresolved, 'choice') + ' still needed above' : 'Looks right? You can edit any of this later.'}>
       <${Head} title="Check your imported timetable">Nothing is saved until you finish setup. Fix anything wrong and answer the questions below.<//>
-      <p className="summary-line"><b>${TS.plural(imp.modules.length, 'module')}</b>, <b>${TS.plural(imp.classes.length, 'class', 'classes')}</b> and <b>${TS.plural(deadlines.length, 'upcoming deadline')}</b>, ${TS.model.isBreakWeek(sem, Date.now()) ? 'in reading week' : 'in teaching week ' + tw + ' of ' + sem.teachingWeeks}${imp.origin === 'loop' ? '' : ' (assumed)'}.</p>
+      <p className="summary-line"><b>${TS.plural(imp.modules.length, 'module')}</b>, <b>${TS.plural(imp.classes.length, 'class', 'classes')}</b> and <b>${TS.plural(deadlines.length, 'upcoming deadline')}</b>, ${weekText}${imp.origin === 'loop' || sem.dated ? '' : ' (assumed)'}.</p>
       ${sem.official && html`<div className="notice notice-ok"><${Icon} name="BadgeCheck" /><div><strong>Published DCU timetable.</strong> ${TS.dcuEce2.sourceLabel}. ${sem.replay ? 'Teaching has finished, so this demo replays Week 9 to show a normal week.' : 'Check MyTimetable for any changes since then.'}</div></div>`}
-      ${imp.origin !== 'loop' && html`<div className="field" style=${{ maxWidth: '360px' }}>
+      ${sem.dated && html`<div className="notice"><${Icon} name="CalendarDays" /><div><strong>${sem.label} dates are filled in.</strong> Week 1 starts on ${T.fmtDate(sem.week1Start)}. ${TS.dcuCalendar.sourceLabel}.</div></div>`}
+      ${imp.origin !== 'loop' && !sem.dated && html`<div className="field" style=${{ maxWidth: '360px' }}>
         <label className="field-label" htmlFor="tw-sel">Which teaching week is it now?</label>
         <select id="tw-sel" className="select" value=${tw} onChange=${(e) => A.setup((d) => ({ imported: { ...d.imported, semester: { ...d.imported.semester, week1Start: T.addDays(T.weekStart(Date.now()), -(+e.target.value - 1) * 7) } } }))}>
           ${Array.from({ length: 13 }, (_, i) => i + 1).map((w) => html`<option key=${w} value=${w}>Week ${w}${w > 12 ? ' (study week)' : ''}</option>`)}

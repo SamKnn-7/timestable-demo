@@ -282,10 +282,7 @@
 
   /* ---------- Semester 2 calendar: reading week and closed days ---------- */
   const d27 = (m, d, hhmm = '00:00') => T.at(new Date(2027, m - 1, d).getTime(), hhmm);
-  const SEM2 = {
-    label: 'Semester 2', week1Start: d27(1, 11), teachingWeeks: 12,
-    breakWeeks: ['2027-02-22'], closedDays: ['2027-02-01', '2027-03-17', '2027-03-26', '2027-03-29'],
-  };
+  const SEM2 = TS.dcuCalendar.datesFor(d27(1, 13));
   const daily = (weeks) => [0, 1, 2, 3, 4].map((day) => ({ id: 'd' + day, moduleId: 'EEN1022', kind: 'lecture', day, start: '10:00', end: '11:00', weeks }));
   const sem2State = (extra = {}) => baseState({ semester: SEM2, classes: daily('all'), assessments: [], ...extra });
   const classesOn = (st, a, b) => M.expandFixed(st, a, b).filter((o) => o.source === 'class').length;
@@ -332,6 +329,27 @@
   });
   test('Semester 1 week numbers are unchanged', () => {
     for (let w = 0; w < 14; w++) eq(M.teachingWeek({ week1Start: O.week1, teachingWeeks: 12 }, T.addDays(O.week1, w * 7 + 2)), w + 1);
+  });
+
+  /* ---------- picking the semester ---------- */
+  test('The semester comes from the date', () => {
+    const on = (y, m, d) => { const s = TS.dcuCalendar.semesterOn(T.at(new Date(y, m - 1, d).getTime(), '12:00')); return s && s.label; };
+    eq(on(2026, 11, 17), 'Semester 1'); eq(on(2026, 12, 19), 'Semester 1', 'last exam day');
+    eq(on(2026, 12, 25), 'Semester 2', 'the break looks ahead'); eq(on(2027, 1, 13), 'Semester 2'); eq(on(2027, 5, 1), 'Semester 2');
+    eq(on(2027, 5, 2), null, 'after the last exams');
+    eq(M.teachingWeek(TS.dcuCalendar.datesFor(d27(1, 13)), d27(1, 13)), 1, 'not a week 9 replay');
+  });
+  test('An uploaded file uses the known semester instead of guessing week 1', () => {
+    const ics = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'DTSTART:20270201T090000', 'DTEND:20270201T100000', 'SUMMARY:EEN1017 Lecture', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const now = d27(1, 13);
+    const imp = TS.ics.toImport(TS.ics.parseICS(ics), now, { semester: TS.dcuCalendar.datesFor(now) });
+    eq(imp.semester.label, 'Semester 2'); eq(M.teachingWeek(imp.semester, now), 1);
+  });
+  test('Before teaching starts there is no recall to plan', () => {
+    const p = E.buildPlan(sem2State(), d27(1, 4, '08:00'));
+    ok(!p.tasks.some((t) => t.id.endsWith(':2027-01-04')), 'week before teaching');
+    ok(p.tasks.some((t) => t.id === 'recall:EEN1022:2027-01-11'), 'week 1');
+    const i = M.weekInfo(SEM2, d27(1, 4)); eq(i.label, 'Starts 11 Jan'); eq(i.left, 12);
   });
 
   /* ---------- render ---------- */

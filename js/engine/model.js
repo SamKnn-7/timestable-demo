@@ -48,7 +48,9 @@
     let d = t;
     while (isBreakWeek(sem, d)) d = T.addDays(d, -7);
     const taught = teachingWeek(sem, d);
-    return { isBreak, taught, left: Math.max(0, sem.teachingWeeks - taught), label: isBreak ? 'Reading week' : 'Week ' + taught };
+    const isBefore = t < sem.week1Start;
+    const label = isBreak ? 'Reading week' : isBefore ? 'Starts ' + T.fmtDayMonth(sem.week1Start) : 'Week ' + taught;
+    return { isBreak, isBefore, taught, left: TS.clamp(sem.teachingWeeks - taught, 0, sem.teachingWeeks), label };
   }
   function weekMatches(weeks, tw) {
     if (!weeks || weeks === 'all' || tw == null) return true;
@@ -203,6 +205,8 @@
             description: 'Rewrite the key points from ' + TS.plural(lectures.length, 'lecture') + ' and note anything to ask in the tutorial.',
           });
         }
+        // Nothing has been taught yet, so there is nothing to recall.
+        if (state.semester && weekInfo(state.semester, ws).isBefore) continue;
         // After teaching ends, exam revision replaces weekly recall.
         if (state.semester && state.semester.examWindow && tw > state.semester.teachingWeeks) continue;
         const conf = m.confidence != null ? m.confidence : 2;

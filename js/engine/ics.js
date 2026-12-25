@@ -77,8 +77,8 @@
     return 'lecture';
   }
 
-  /** Convert parsed events to weekly classes for the review step. */
-  function toImport(events, now = Date.now()) {
+  /** Convert parsed events to weekly classes for the review step. Without a known semester, week 1 is guessed. */
+  function toImport(events, now = Date.now(), { semester: known = null } = {}) {
     const groups = new Map();
     const flags = [];
     let skipped = 0;
@@ -96,7 +96,7 @@
     const first = Math.min(...events.map((e) => e.start));
     const week1Start = T.weekStart(first);
     const weeksSince = Math.floor(T.daysBetween(week1Start, T.weekStart(now)) / 7) + 1;
-    const semester = { label: 'Semester', week1Start: weeksSince >= 1 && weeksSince <= 15 ? week1Start : T.addDays(T.weekStart(now), -8 * 7), teachingWeeks: 12 };
+    const semester = known || { label: 'Semester', week1Start: weeksSince >= 1 && weeksSince <= 15 ? week1Start : T.addDays(T.weekStart(now), -8 * 7), teachingWeeks: 12 };
 
     const modules = new Map();
     const classes = [];
@@ -113,7 +113,7 @@
       const gaps = sorted.slice(1).map((d, k) => Math.round(T.daysBetween(sorted[k], d) / 7));
       const alt = interval === 2 || (gaps.length >= 2 && gaps.every((x) => x === 2));
       if (alt) {
-        const tw = Math.floor(T.daysBetween(semester.week1Start, T.weekStart(sorted[0])) / 7) + 1;
+        const tw = TS.model.teachingWeek(semester, sorted[0]);
         weeks = tw % 2 === 1 ? 'odd' : 'even';
       }
       const id = 'ics' + ++i + '-' + code.toLowerCase();

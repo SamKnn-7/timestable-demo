@@ -390,7 +390,10 @@ img { max-width: 100%; }
 .res-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .res-line .icon.ok { color: var(--ok); }
 .res-line .icon.warn { color: var(--warn); }
-.table-scroll { overflow-x: auto; }
+/* Positioned, so the hidden labels inside it scroll with the table instead of widening the page. */
+.table-scroll { position: relative; overflow-x: auto; }
+.tick { display: grid; place-items: center; }
+.tick input { width: 18px; height: 18px; margin: 0; }
 
 /* Routine strip (24h) */
 .daystrip { display: grid; gap: 8px; }
@@ -830,7 +833,7 @@ main a:not(.btn):not(.mod-card):not(.nav-item):hover, .link-btn:hover { backgrou
 .demo-flag .icon { color: var(--warn); }
 .skip-link { position: fixed; left: 16px; top: 8px; z-index: 100; height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-2); background: var(--accent-fill); color: var(--on-accent); font-weight: 560; transform: translateY(-200%); }
 .skip-link:focus { transform: none; }
-main:focus { outline: none; }
+main:focus, main h1:focus { outline: none; }
 
 /* Lists are rows on hairlines; cards are kept for the one thing that matters */
 .checks { display: block; border-top: 1px solid var(--line); }
@@ -918,15 +921,53 @@ main:focus { outline: none; }
   .daypick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
   .daypick button { width: auto; }
   .commit-row { grid-template-columns: 34px minmax(0, 1fr) 44px; }
-  .commit-row .daypick, .commit-row .commit-times { grid-column: 1 / -1; grid-row: auto; }
+  .commit-row .daypick, .commit-row .commit-times { grid-column: 1 / -1; }
+  .commit-row > .btn-icon { grid-column: 3; grid-row: 1; }
+  .feed-row { flex-wrap: wrap; }
+  .feed-row > .input { flex-basis: 100%; }
   .page-actions { width: 100%; }
   .page-actions > .btn { flex: 1 1 auto; }
-  .setup-foot .note { display: none; }
+  .setup-foot .note:not(.is-needed) { display: none; }
+  .setup-foot .note.is-needed { order: -1; flex: 0 0 100%; }
+  .setup-foot-inner { flex-wrap: wrap; }
+  .setup ~ .toasts { bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
   .setup-foot-inner { justify-content: space-between; }
   .nav-item, .tabbar a { min-height: 44px; }
   .af-grid { grid-template-columns: 40px repeat(3, minmax(0, 1fr)); }
   .af-day-0, .af-day-4 { display: none; }
   .plan-day .bars { height: 72px; }
+}
+
+/* Import review on phones: each table row becomes a short block, so nothing is cut off at the side */
+.daystrip .cal-legend { display: inline; }
+@media (max-width: 720px) {
+  .modgroup-head > .switch { margin-left: auto; min-height: 44px; }
+  .modgroup-head > .name { order: 1; flex: 0 0 100%; }
+  .modgroup-head > .ects { order: 2; flex: 0 0 100%; }
+  .imp-table, .imp-table tbody { display: block; }
+  .imp-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .imp-table tr { display: grid; grid-template-columns: 44px auto auto minmax(0, 1fr) 44px; gap: 0 12px; align-items: baseline; padding: 8px 16px 8px 4px; border-top: 1px solid var(--line); }
+  .imp-table tbody tr:first-child { border-top: 0; }
+  .imp-table td { display: block; padding: 2px 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .imp-table td:first-child { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+  .imp-table td[colspan] { grid-column: 1 / -1; padding-left: 12px; }
+  .tick { width: 44px; height: 44px; }
+  .tick input { width: 20px; height: 20px; }
+  .imp-classes td:nth-child(2) { grid-column: 2 / 5; font-weight: 580; }
+  .imp-classes td:nth-child(3) { grid-column: 2; grid-row: 2; }
+  .imp-classes td:nth-child(4) { grid-column: 3; grid-row: 2; }
+  .imp-classes td:nth-child(5) { grid-column: 4; grid-row: 2; }
+  .imp-classes td:nth-child(6) { grid-column: 2 / 5; grid-row: 3; color: var(--text-2); }
+  .imp-classes td:nth-child(7) { grid-column: 5; grid-row: 1 / 3; align-self: center; }
+  .imp-deadlines tr { grid-template-columns: 44px auto minmax(0, 1fr); }
+  .imp-deadlines td:nth-child(2) { grid-column: 2 / -1; font-weight: 580; }
+  .imp-deadlines td:nth-child(3) { grid-column: 2 / -1; grid-row: 2; }
+  .imp-deadlines td:nth-child(4) { grid-column: 2; grid-row: 3; }
+  .imp-deadlines td:nth-child(5) { grid-column: 3; grid-row: 3; }
+  .imp-deadlines td:nth-child(4):has(.select) { grid-column: 2 / -1; }
+  .imp-deadlines td:nth-child(4):has(.select) + td { grid-column: 2 / -1; grid-row: 4; }
+  .imp-deadlines td:nth-child(4) .select { width: 100% !important; }
+  .imp-deadlines td:nth-child(5)::before { content: "Weight "; color: var(--text-3); }
 }
 
 /* Phone tap targets for the remaining compact controls */

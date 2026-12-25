@@ -112,6 +112,7 @@ img { max-width: 100%; }
 ::selection { background: var(--accent-soft); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-1); }
 /* Keyboard focus: show it on hidden file inputs, inside scrolling panels, and clear of the sticky bars */
+input.input:focus, select.select:focus, textarea.textarea:focus { box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft); }
 label:has(> input[type="file"]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r-1); }
 .sheet-body:focus-visible { outline-offset: -2px; }
 @media (max-width: 980px) { html { scroll-padding: 88px 0 104px; } }
@@ -178,7 +179,7 @@ label:has(> input[type="file"]:focus-visible) { outline: 2px solid var(--accent)
 }
 .textarea { height: auto; min-height: 96px; padding: 12px 12px; resize: vertical; line-height: 1.5; }
 .input:hover, .select:hover, .textarea:hover { border-color: color-mix(in oklab, var(--line-2) 60%, var(--text-3)); }
-.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft); }
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .input[aria-invalid="true"] { border-color: var(--danger); }
 .input-time { width: 104px; font-family: var(--font-mono); font-size: var(--t-sm); }
 .select { appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%); background-position: calc(100% - 16px) 16px, calc(100% - 11px) 16px; background-size: 5px 5px; background-repeat: no-repeat; }

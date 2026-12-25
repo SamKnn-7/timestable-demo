@@ -63,10 +63,7 @@
     };
     const download = () => {
       const file = TS.exportData(st);
-      const url = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: file.filename });
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      TS.downloadText(file, 'application/json');
       TS.toast('Your data is in ' + file.filename + '.', { tone: 'ok' });
     };
     const n = st.notifications;
@@ -101,6 +98,9 @@
         <${Section} title="Your data" desc="Stored only in this browser (local storage). Clearing site data removes it.">
           <div className="row wrap"><button className="btn btn-primary btn-sm" onClick=${download}><${Icon} name="FileText" />Export my data</button><button className="btn btn-secondary btn-sm" onClick=${() => setShowData(!showData)}>${showData ? 'Hide' : 'Show'} my data as JSON</button>${showData && html`<button className="btn btn-secondary btn-sm" onClick=${copy}><${Icon} name="Copy" />Copy</button>`}</div>
           ${showData && html`<pre id="data-box" className="codebox">${json}</pre>`}
+        <//>
+        <${Section} title="Test results" desc="For students testing the app. Counted on this device and never sent by itself.">
+          <div><button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('shareResults')}><${Icon} name="FileText" />Share my test results</button></div>
         <//>
         <${Section} title="Delete everything" desc="Removes your timetable, tasks, check-ins and preferences from this browser.">
           <div className="field" style=${{ maxWidth: '360px' }}><label className="field-label" htmlFor="del-confirm">Type DELETE to confirm</label><input id="del-confirm" className="input mono" value=${confirmDel} onChange=${(e) => setConfirmDel(e.target.value)} /></div>

@@ -170,6 +170,14 @@
 
   function DemoFlag({ children = 'Demo data' }) { return html`<span className="demo-flag" title="Sample content for demonstration"><${Icon} name="FlaskConical" size=${12} />${children}</span>`; }
 
+  /** Save a { filename, text } to the student's device. */
+  TS.downloadText = (file, type) => {
+    const url = URL.createObjectURL(new Blob([file.text], { type }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: file.filename });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   /* Task-type icon helper */
   TS.typeIcon = (type) => (TS.model.TASK_TYPES[type] || { icon: 'Circle' }).icon;
   TS.typeLabel = (type) => (TS.model.TASK_TYPES[type] || { label: type }).label;

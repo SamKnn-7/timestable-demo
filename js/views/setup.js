@@ -99,7 +99,9 @@
           <div className="row-between"><span className="small"><b>${meta.name}</b></span><span className="xs faint mono">${idx + 1} / ${STEPS.length}</span></div>
           <${TS.Meter} value=${(idx + 1) / STEPS.length} thin label="Setup progress" />
         </div>
-        <div className="setup-body">${children}</div>
+        <div className="setup-body">${children}
+          <p className="xs faint" style=${{ marginTop: '24px' }}>Testing the app and stopping here? <button type="button" className="link-btn" onClick=${() => TS.openOverlay('shareResults')}>Share my test results</button></p>
+        </div>
         ${!hideFoot && html`<div className="setup-foot"><div className="setup-foot-inner">
           ${onBack ? html`<button className="btn btn-ghost" onClick=${onBack}><${Icon} name="ArrowLeft" />Back</button>` : null}
           <span className="note">${note}</span>

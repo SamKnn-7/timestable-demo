@@ -46,6 +46,16 @@ For each task: done alone, helped, or gave up. Also note:
 3. "How do you plan your week now?"
 4. "Would you open this again next Monday? What would stop you?"
 
+## Collecting results
+
+"Share my test results" (Preferences, or the foot of any setup step) makes a small text file. The student reads it and sends it to you. The app sends nothing.
+
+- Ask for it **14 days or more** after their first plan. Opening the app to send the file in days 7 to 13 would itself count as coming back.
+- Ask for it **before** they delete everything or start setup again, because both erase the counts. For task 7 above, get the file first.
+- Ask a student who gives up during setup to send it then. It says which step they reached.
+- "Time to first plan" is clock time, so it includes any break they took.
+- Changes made from the "Demo" menu count too, so ask students not to use it.
+
 ## Afterwards
 
 - Put notes in `private/`. This repo is public, so results never go in it.

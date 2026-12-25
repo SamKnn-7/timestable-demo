@@ -370,6 +370,11 @@
     const c2 = again(next, ...first);
     eq(c2.back.join(), 'ics-2@loop.dcu.ie'); eq(titles(c2.added), 'Essay', 'offered again when Loop lists it again');
   });
+  test('The data export holds everything that is saved', () => {
+    const st = { version: 1, ...saved(), profile: { name: 'Test' }, tasks: [{ id: 't', notes: 'mine' }] };
+    const file = TS.exportData(st, JAN13);
+    eq(file.filename, 'timestable-data-2027-01-13.json'); eq(JSON.stringify(JSON.parse(file.text).data), JSON.stringify(st));
+  });
   test('DCU timetable activity names are understood', () => {
     const one = (title, d) => ({ uid: title, title, at: d + 'T100000', end: d + 'T120000' });
     const imp = readFile(moodle(one('EEN1017[2]OC/P1/01<20>', '20270118'), one('EEN1017[2]OC/T1/01<20>', '20270119'), one('EEN1017[2]OC/L1/01<20>', '20270120'), one('EEN1017[2]OC/E1/01<20>', '20270121')));

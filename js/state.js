@@ -36,6 +36,12 @@
   TS.store = store;
   TS.useStore = (sel) => { const s = TS.useSyncExternalStore(store.subscribe, store.get); return sel ? sel(s) : s; };
 
+  /** Everything saved for this student, as a file they can keep. */
+  TS.exportData = (state, now = Date.now()) => ({
+    filename: TS.brand.name.toLowerCase() + '-data-' + T.dateKey(now) + '.json',
+    text: JSON.stringify({ app: TS.brand.name, exportedAt: new Date(now).toISOString(), data: state }, null, 2),
+  });
+
   /* ---------- Theme ---------- */
   function applyTheme(theme) {
     const root = document.documentElement;
@@ -350,4 +356,6 @@
     },
   };
   TS.actions = A;
+  // Deleted in another tab: clear this one too, or its next change would save the old data again.
+  window.addEventListener('storage', (e) => { if (e.key === TS.brand.storageKey && e.newValue === null) A.resetAll(); });
 })();

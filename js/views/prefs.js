@@ -56,10 +56,18 @@
     const st = TS.useStore();
     const [showData, setShowData] = useState(false);
     const [confirmDel, setConfirmDel] = useState('');
-    const json = useMemo(() => (showData ? JSON.stringify({ ...st, setup: undefined, proposal: undefined }, null, 2) : ''), [showData, st]);
+    const json = useMemo(() => (showData ? TS.exportData(st).text : ''), [showData, st]);
     const copy = async () => {
       try { await navigator.clipboard.writeText(json); TS.toast('Copied your data as JSON.', { tone: 'ok' }); }
       catch (e) { const el = document.getElementById('data-box'); if (el) { const r = document.createRange(); r.selectNodeContents(el); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); } TS.toast('Copy was blocked here. The text is selected; press Ctrl+C or ⌘C.', { tone: 'warn' }); }
+    };
+    const download = () => {
+      const file = TS.exportData(st);
+      const url = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: file.filename });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      TS.toast('Your data is in ' + file.filename + '.', { tone: 'ok' });
     };
     const n = st.notifications;
     return html`<div className="page">
@@ -91,7 +99,7 @@
           ${st.exceptions.length > 0 && html`<div className="stack-sm"><span className="small" style=${{ fontWeight: 600 }}>One-off changes</span>${st.exceptions.map((e) => html`<div key=${e.key} className="row-between small"><span>${e.type === 'cancel' ? 'Cancelled' : 'Moved'}: <span className="mono">${e.key.split('@')[0].replace(/^c\d+-/, '').toUpperCase()}</span> on ${e.key.split('@')[1]}${e.type === 'move' ? ' → ' + T.fmtDate(e.start) + ' ' + T.fmtRange(e.start, e.end) : ''}</span><button className="btn btn-ghost btn-sm" onClick=${() => A.restoreOccurrence(e.key)}>Undo</button></div>`)}</div>`}
         <//>
         <${Section} title="Your data" desc="Stored only in this browser (local storage). Clearing site data removes it.">
-          <div className="row wrap"><button className="btn btn-secondary btn-sm" onClick=${() => setShowData(!showData)}><${Icon} name="FileText" />${showData ? 'Hide' : 'Show'} my data as JSON</button>${showData && html`<button className="btn btn-secondary btn-sm" onClick=${copy}><${Icon} name="Copy" />Copy</button>`}</div>
+          <div className="row wrap"><button className="btn btn-primary btn-sm" onClick=${download}><${Icon} name="FileText" />Export my data</button><button className="btn btn-secondary btn-sm" onClick=${() => setShowData(!showData)}>${showData ? 'Hide' : 'Show'} my data as JSON</button>${showData && html`<button className="btn btn-secondary btn-sm" onClick=${copy}><${Icon} name="Copy" />Copy</button>`}</div>
           ${showData && html`<pre id="data-box" className="codebox">${json}</pre>`}
         <//>
         <${Section} title="Delete everything" desc="Removes your timetable, tasks, check-ins and preferences from this browser.">

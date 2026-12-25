@@ -6,7 +6,7 @@ One student at a time, about 30 minutes, on the student's own laptop. One teamma
 
 ## Before the test
 
-- [ ] In Loop, open the calendar and look for "Import or export calendars". If it isn't there, use the "No Loop export" route in task 2.
+- [ ] Export your own Loop calendar once, so you can help if a student is stuck: Calendar, "Import or export calendars", "Export calendar", then "All events", "Custom range" and "Export". (The page was there on 25 Dec 2026.)
 - [ ] Run through every task yourself on the version you will test.
 - [ ] Give the student a number from 1 to 10. Use the number in your notes, never a name.
 
@@ -23,7 +23,7 @@ Read each one aloud, then stay quiet. If they are stuck for two minutes, help th
 | # | Ask the student to | It worked if |
 | --- | --- | --- |
 | 1 | "Export your calendar from Loop as a file." | They have an .ics file |
-| 2 | "Set up TimeStable with that file and your timetable." *No Loop export: use the published timetable and enter deadlines by hand.* | They reach the review step |
+| 2 | "Set up TimeStable with that file and your timetable." *If their export fails: use the published timetable and enter deadlines by hand.* | They reach the review step |
 | 3 | "Check that what it found is right. Fix anything that isn't." | Classes and deadlines match Loop |
 | 4 | "Finish setup. What should you work on next, and why?" | They can answer both from the screen |
 | 5 | "You can't study tomorrow afternoon. Tell the app." | They accept or reject the new plan and can say what moved |

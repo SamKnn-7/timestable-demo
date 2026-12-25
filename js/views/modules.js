@@ -45,10 +45,10 @@
     if (!topics.length) return null;
     const t = topics[i % topics.length];
     return html`<div className="stack-sm">
-      <button type="button" className=${cx('flashcard', flip && 'flipped')} onClick=${() => setFlip(!flip)} aria-label=${flip ? 'Show prompt' : 'Show answer guide'}>
+      <button type="button" className=${cx('flashcard', flip && 'flipped')} onClick=${() => setFlip(!flip)}>
         <div className="flashcard-inner">
-          <div className="flashcard-face"><span><span className="xs faint" style=${{ display: 'block', marginBottom: '6px' }}>Explain from memory</span><b>${t}</b></span></div>
-          <div className="flashcard-face back m" style=${{ '--h': m.hue }}>Check yourself against your notes: the definition, one worked example, and one mistake people make. Mark what you missed.</div>
+          <div className="flashcard-face" aria-hidden=${flip}><span><span className="xs faint" style=${{ display: 'block', marginBottom: '6px' }}>Explain from memory</span><b>${t}</b></span></div>
+          <div className="flashcard-face back m" aria-hidden=${!flip} style=${{ '--h': m.hue }}>Check yourself against your notes: the definition, one worked example, and one mistake people make. Mark what you missed.</div>
         </div>
       </button>
       <div className="row-between"><span className="xs faint mono">${(i % topics.length) + 1} / ${topics.length}</span>

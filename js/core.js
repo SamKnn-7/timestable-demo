@@ -10,6 +10,17 @@
     storageKey: 'timestable.demo.v2',
   };
 
+  /* ---------- Price test (set the price here, and nowhere else) ----------
+     There is no paid plan yet: the Upgrade button only finds out who would want one.
+     While `price` is null the app shows a marked placeholder and saves no answers. */
+  TS.pricing = {
+    price: null, // PLACEHOLDER. The team sets this, with the currency sign, before the test.
+    per: 'month',
+    // Ideas for a paid plan, not features that exist.
+    ideas: ['Your plan on all your devices', 'Loop deadlines that update by themselves', 'Practice questions made from your own notes'],
+  };
+  TS.priceLabel = () => (TS.pricing.price || '€?') + ' a ' + TS.pricing.per;
+
   /* ---------- Rendering ---------- */
   const R = window.React;
   TS.h = R.createElement;

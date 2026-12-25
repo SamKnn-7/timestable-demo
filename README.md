@@ -50,6 +50,7 @@ The second sample course (Computer Science, Year 2) and the calendar-file path
 - `js/engine/ics.js`: link checks, ICS parsing, and conversion to weekly classes.
 - `js/engine/results.js`: the five student-test measures and the exact text of the results file.
 - `js/state.js`: app state and every action (check-ins, moves, replans, preferences).
+- `js/sync.js`: keeps the plan in step with an account. Not switched on: `index.html` does not load it until there is a sign-in.
 - `js/views/*`: Setup, Today, Week, Tasks, Import, Modules, Insights, Explore, Preferences, Upgrade.
 - `css/app.css`: the design system (tokens for dark and light, module colour model, components).
 

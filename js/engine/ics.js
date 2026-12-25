@@ -15,6 +15,7 @@
     if (!/^https?:$/.test(u.protocol)) return { ok: false, error: 'Only https and webcal links can be read.' };
     const host = u.hostname.toLowerCase();
     const path = u.pathname.toLowerCase();
+    if (host.includes('loop.dcu.ie') && path.endsWith('/calendar/export_execute.php')) return { ok: false, kind: 'loop-export', error: 'That is your Loop calendar link, but TimeStable can’t read Loop links yet. In Loop, export the calendar as a file and upload it here. Keep the link private, because anyone who has it can see your calendar.' };
     if (host.includes('loop.dcu.ie')) return { ok: false, kind: 'loop-page', error: 'That is a Loop page, not a calendar feed. Loop pages need you to be signed in, so TimeStable can’t read them from a link. Use the Loop connector, or export your calendar from Loop as an .ics file and upload it.' };
     if (path.endsWith('.pdf')) return { ok: false, kind: 'pdf', error: 'That link is a PDF. Upload the file instead; PDFs are read by the extraction service, not as a feed.' };
     if (host.includes('calendar.google.com') && !path.endsWith('.ics')) return { ok: false, kind: 'gcal', error: 'That is a Google Calendar page. In Google Calendar settings, copy the “Secret address in iCal format” instead.' };
@@ -35,41 +36,119 @@
     return text;
   }
 
-  function parseDate(value, params) {
-    const m = String(value).match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
-    if (!m) return null;
-    const [, y, mo, d, h = '00', mi = '00', s = '00', z] = m;
-    if (z) return Date.UTC(+y, +mo - 1, +d, +h, +mi, +s);
-    return new Date(+y, +mo - 1, +d, +h, +mi, +s).getTime(); // floating / TZID: read as local wall-clock
+  /* ---- Dates. The app works in Irish wall-clock time, so every zone is converted to that. ---- */
+  const IRISH = 'Europe/Dublin';
+  const formatters = new Map();
+  /** Wall-clock parts of an instant in a zone, or null when the zone name isn't known. */
+  function partsIn(zone, ms) {
+    if (!formatters.has(zone)) {
+      let f = null;
+      try { f = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }); } catch (e) { /* unknown zone */ }
+      formatters.set(zone, f);
+    }
+    const f = formatters.get(zone);
+    if (!f) return null;
+    const p = {};
+    for (const x of f.formatToParts(ms)) p[x.type] = +x.value;
+    return [p.year, p.month - 1, p.day, p.hour, p.minute, p.second];
+  }
+  const toIrish = (utc) => new Date(...partsIn(IRISH, utc)).getTime();
+  /** The instant at which a zone's clocks show these parts. */
+  function instantIn(zone, parts) {
+    const want = Date.UTC(...parts);
+    let guess = want;
+    for (let i = 0; i < 2; i++) {
+      const got = partsIn(zone, guess);
+      if (!got) return null;
+      guess += want - Date.UTC(...got);
+    }
+    return guess;
   }
 
+  function parseDate(value, params = {}) {
+    const m = String(value).trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+    if (!m) return null;
+    const [, y, mo, d, h = '00', mi = '00', s = '00', z] = m;
+    const parts = [+y, +mo - 1, +d, +h, +mi, +s];
+    if (z) return toIrish(Date.UTC(...parts));
+    const zone = params.TZID;
+    if (zone && zone !== IRISH) {
+      const t = instantIn(zone, parts);
+      if (t != null) return toIrish(t);
+    }
+    return new Date(...parts).getTime(); // floating, Irish or unknown zone: read as written
+  }
+  function parseDuration(value) {
+    const m = String(value).trim().match(/^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+    if (!m) return null;
+    const [w, d, h, mi, s] = m.slice(1).map((x) => +x || 0);
+    return (w * 7 + d) * T.DAY + h * T.HOUR + mi * T.MIN + s * 1000;
+  }
+
+  const unescape = (v) => v.replace(/\\([\\;,nN])/g, (_, c) => (c === 'n' || c === 'N' ? ' ' : c)).trim();
+  /** "NAME;PARAM=x:value" -> parts. Quoted parameters may contain colons. */
+  function parseLine(line) {
+    const m = line.match(/^([A-Za-z-]+)((?:;[^=;:]+=(?:"[^"]*"|[^";:]*))*):(.*)$/);
+    if (!m) return null;
+    const params = {};
+    for (const p of m[2].match(/;[^=;:]+=(?:"[^"]*"|[^";:]*)/g) || []) { const i = p.indexOf('='); params[p.slice(1, i).toUpperCase()] = p.slice(i + 1).replace(/^"|"$/g, ''); }
+    return { key: m[1].toUpperCase(), params, value: m[3] };
+  }
+
+  /** Read dated events. A deadline has `end === start`, which is how Moodle (Loop) exports due dates. */
   function parseICS(text) {
-    const unfolded = String(text).replace(/\r?\n[ \t]/g, '');
-    const lines = unfolded.split(/\r?\n/);
+    const lines = String(text).replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
     const events = [];
     let cur = null;
+    let nested = 0; // inside an alarm or another block within the event
     for (const line of lines) {
-      if (line === 'BEGIN:VEVENT') { cur = {}; continue; }
-      if (line === 'END:VEVENT') { if (cur) events.push(cur); cur = null; continue; }
+      const tag = line.trim().toUpperCase();
+      if (tag === 'BEGIN:VEVENT') { cur = { uid: null, summary: '', description: '', categories: '' }; nested = 0; continue; }
       if (!cur) continue;
-      const idx = line.indexOf(':');
-      if (idx < 0) continue;
-      const left = line.slice(0, idx);
-      const value = line.slice(idx + 1).replace(/\\n/gi, ' ').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\');
-      const [name, ...paramParts] = left.split(';');
-      const params = Object.fromEntries(paramParts.map((p) => p.split('=')));
-      const key = name.toUpperCase();
-      if (key === 'DTSTART') cur.start = parseDate(value, params);
+      if (tag === 'END:VEVENT') { events.push(cur); cur = null; continue; }
+      if (tag.startsWith('BEGIN:')) { nested++; continue; }
+      if (tag.startsWith('END:')) { nested--; continue; }
+      const p = nested ? null : parseLine(line);
+      if (!p) continue;
+      const { key, params, value } = p;
+      if (key === 'DTSTART') { cur.start = parseDate(value, params); cur.allDay = /^\d{8}$/.test(value.trim()); }
       else if (key === 'DTEND') cur.end = parseDate(value, params);
-      else if (key === 'SUMMARY') cur.summary = value.trim().slice(0, 140);
-      else if (key === 'LOCATION') cur.location = value.trim().slice(0, 80);
-      else if (key === 'DESCRIPTION') cur.description = value.trim().slice(0, 300);
-      else if (key === 'RRULE') cur.rrule = Object.fromEntries(value.split(';').map((p) => p.split('=')));
+      else if (key === 'DURATION') cur.duration = parseDuration(value);
+      else if (key === 'UID') cur.uid = value.trim().slice(0, 200) || null;
+      else if (key === 'SUMMARY') cur.summary = unescape(value).slice(0, 140);
+      else if (key === 'LOCATION') cur.location = unescape(value).slice(0, 80);
+      else if (key === 'DESCRIPTION') cur.description = unescape(value).slice(0, 1000);
+      else if (key === 'CATEGORIES') cur.categories = unescape(value).slice(0, 200);
+      else if (key === 'STATUS') cur.cancelled = /^cancelled$/i.test(value.trim());
+      else if (key === 'RRULE') cur.rrule = Object.fromEntries(value.split(';').map((x) => x.split('=')));
     }
-    return events.filter((e) => e.start && e.end && e.end > e.start);
+    for (const e of events) {
+      if (e.start && e.end == null) e.end = e.start + (e.duration || (e.allDay ? T.DAY : 0));
+      delete e.duration;
+    }
+    return events.filter((e) => e.start && e.end >= e.start && !e.cancelled);
+  }
+
+  /** Parse a whole file, with a plain-English error when there is nothing to use. */
+  function readCalendar(text) {
+    if (!String(text).trim()) throw new Error('That file is empty. Export your calendar again and upload the new file.');
+    if (!/BEGIN:VCALENDAR/i.test(text)) throw new Error('That file isn’t a calendar. Upload the .ics file you exported.');
+    const events = parseICS(text);
+    if (!events.length) throw new Error('That calendar has no dated events. In Loop, choose “All events” and a longer time period, then export again.');
+    return events;
   }
 
   const CODE_RE = /\b([A-Z]{2,4})\s?(\d{3,4}[A-Z]?)\b/;
+  const STRICT_RE = /(?:^|[^A-Za-z0-9])([A-Z]{2,4}\d{3,4}[A-Z]?)(?![A-Za-z0-9])/g;
+  /** The one module code in a text, or null when there are none or several. */
+  const onlyCode = (text) => { const found = new Set([...String(text || '').matchAll(STRICT_RE)].map((m) => m[1])); return found.size === 1 ? [...found][0] : null; };
+  /** Look in the title, then the category (where Loop puts the course), then the description. */
+  function moduleCode(e) {
+    const sure = onlyCode(e.summary) || onlyCode(e.categories);
+    if (sure) return sure;
+    const spaced = (e.summary || '').match(CODE_RE); // "CA 116"
+    return spaced ? spaced[1] + spaced[2] : onlyCode(e.description);
+  }
   function kindFrom(text) {
     const s = text.toLowerCase();
     if (/\b(lab|practical|prac)\b/.test(s)) return 'lab';
@@ -77,14 +156,20 @@
     return 'lecture';
   }
 
-  /** Convert parsed events to weekly classes for the review step. Without a known semester, week 1 is guessed. */
+  /** Convert parsed events to weekly classes and dated deadlines for the review step. Without a known semester, week 1 is guessed. */
   function toImport(events, now = Date.now(), { semester: known = null } = {}) {
     const groups = new Map();
     const flags = [];
     let skipped = 0;
+    const deadlines = new Map();
+    const timed = events.filter((e) => e.end > e.start);
     for (const e of events) {
-      const m = (e.summary || '').match(CODE_RE);
-      const code = m ? m[1] + m[2] : null;
+      if (e.end > e.start) continue;
+      const id = 'ics-' + (e.uid || e.summary + '@' + e.start);
+      deadlines.set(id, { id, uid: e.uid, code: moduleCode(e), title: e.summary || 'Untitled deadline', due: e.start });
+    }
+    for (const e of timed) {
+      const code = moduleCode(e);
       const day = T.weekday(e.start);
       const start = T.hm(e.start);
       const end = T.hm(e.end);
@@ -93,19 +178,20 @@
       if (!groups.has(key)) groups.set(key, { code, summary: e.summary || 'Untitled', day, start, end, room: e.location || null, dates: [], rrule: e.rrule || null, kind: kindFrom((e.summary || '') + ' ' + (e.description || '')) });
       groups.get(key).dates.push(e.start);
     }
-    const first = Math.min(...events.map((e) => e.start));
+    const first = (timed.length ? timed : events).reduce((min, e) => Math.min(min, e.start), Infinity);
     const week1Start = T.weekStart(first);
     const weeksSince = Math.floor(T.daysBetween(week1Start, T.weekStart(now)) / 7) + 1;
     const semester = known || { label: 'Semester', week1Start: weeksSince >= 1 && weeksSince <= 15 ? week1Start : T.addDays(T.weekStart(now), -8 * 7), teachingWeeks: 12 };
 
     const modules = new Map();
+    const addModule = (code, name) => { if (!modules.has(code)) modules.set(code, { code, name: name || code, ects: 5, lecturer: null, hue: null, pageStatus: 'none' }); };
     const classes = [];
     let i = 0;
     for (const g of groups.values()) {
       const code = g.code || 'MISC';
       if (!modules.has(code)) {
         const name = g.code ? g.summary.replace(CODE_RE, '').replace(/\b(lecture|lab|practical|tutorial|tut|seminar)\b/gi, '').replace(/[-–:|()]+/g, ' ').replace(/\s+/g, ' ').trim() : 'Other classes';
-        modules.set(code, { code, name: name || code, ects: 5, lecturer: null, hue: null, pageStatus: 'none' });
+        addModule(code, name);
       }
       let weeks = 'all';
       const interval = g.rrule && +g.rrule.INTERVAL;
@@ -122,9 +208,15 @@
       else if (alt) c.flag = { type: 'info', id: 'alt-' + id, message: g.summary + ' repeats every second week. It was set to ' + (weeks === 'odd' ? 'odd' : 'even') + ' teaching weeks from the file’s dates.' };
       classes.push(c);
     }
+    const assessments = [...deadlines.values()].sort((a, b) => a.due - b.due).map(({ code, ...d }) => {
+      addModule(code || 'MISC', code ? null : 'Other classes');
+      return { ...d, moduleId: code || 'MISC', kind: 'assignment', taskType: null, weight: null, effortHours: null, status: 'open', source: 'file' };
+    });
+    const uncoded = assessments.filter((a) => a.moduleId === 'MISC').length;
+    if (uncoded) flags.push({ type: 'info', id: 'nocode-deadlines', message: TS.plural(uncoded, 'deadline') + ' had no module code, so ' + (uncoded === 1 ? 'it was' : 'they were') + ' filed under “Other classes”.' });
     if (skipped) flags.push({ type: 'info', id: 'skipped', message: TS.plural(skipped, 'event') + ' longer than 6 hours (like all-day events) were left out.' });
-    return { semester, modules: [...modules.values()], classes, flags, eventCount: events.length };
+    return { semester, modules: [...modules.values()], classes, assessments, flags, eventCount: events.length };
   }
 
-  TS.ics = { checkFeedUrl, fetchFeed, parseICS, toImport };
+  TS.ics = { checkFeedUrl, fetchFeed, parseICS, readCalendar, toImport };
 })();

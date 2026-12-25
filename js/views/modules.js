@@ -28,8 +28,8 @@
         <div className="page-actions"><a className="btn btn-secondary btn-sm" href="#explore"><${Icon} name="Compass" />${st.semester && st.semester.official ? 'Module reviews' : 'Explore next year\u2019s modules'}</a></div>
       </header>
       <div className="mod-grid">
-        ${mods.map((m) => { const s = moduleStats(st, m, now); return html`<a key=${m.id} href=${'#module-' + m.id.toLowerCase()} className="mod-card m" style=${{ '--h': m.hue, opacity: m.include === false ? 0.5 : 1 }}>
-          <div className="row-between"><span className="row" style=${{ gap: '8px' }}><span className="pip pip-lg"></span><span className="mcode" style=${{ fontSize: '12.5px' }}>${m.code}</span></span><span className="xs faint">${m.ects} ECTS</span></div>
+        ${mods.map((m) => { const s = moduleStats(st, m, now); return html`<a key=${m.id} href=${'#module-' + m.id.toLowerCase()} className=${cx('mod-card m', m.include === false && 'is-out')} style=${{ '--h': m.hue }}>
+          <div className="row-between"><span className="row" style=${{ gap: '8px' }}><span className="pip pip-lg"></span><span className="mcode" style=${{ fontSize: '12.5px' }}>${m.code}</span></span>${m.include === false ? html`<span className="badge">Not in your plan</span>` : html`<span className="xs faint">${m.ects} ECTS</span>`}</div>
           <div><div className="mod-name">${m.name}</div><div className="xs faint" style=${{ marginTop: '3px' }}>${m.lecturer || 'Lecturer not listed'}</div></div>
           <div className="mod-stats"><div><b>${T.fmtHours(s.contact)}</b>classes / wk</div><div><b>${T.fmtHours(s.planned)}</b>study this wk</div><div><b>${['', 'Low', 'OK', 'High'][m.confidence]}</b>confidence</div></div>
           <div className="xs muted" style=${{ borderTop: '1px solid var(--line)', paddingTop: '10px' }}>${s.next ? html`Next: ${s.next.title} · <span className="mono">${T.fmtWhen(s.next.due, now)}</span>` : 'No upcoming deadlines'}</div>
@@ -121,7 +121,7 @@
         <div className="stack" style=${{ gap: '28px' }}>
           <section className="mod-section"><h2 className="h3">Weekly classes</h2>
             <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Type</th><th>Day</th><th>Time</th><th>Room</th><th>Runs</th></tr></thead>
-              <tbody>${classes.map((c) => html`<tr key=${c.id} style=${{ opacity: c.include === false ? 0.5 : 1 }}><td>${TS.model.KIND_LABEL[c.kind]}</td><td>${T.DOW_LONG[c.day]}</td><td className="mono">${c.start}–${c.end}</td><td>${c.room || html`<span className="badge badge-warn">TBC</span>`}</td><td className="small muted">${TS.model.weeksLabel(c.weeks)}</td></tr>`)}</tbody></table></div>
+              <tbody>${classes.map((c) => html`<tr key=${c.id} className=${c.include === false ? 'is-out' : ''}><td>${TS.model.KIND_LABEL[c.kind]}${c.include === false && html` <span className="badge">Not in your plan</span>`}</td><td>${T.DOW_LONG[c.day]}</td><td className="mono">${c.start}–${c.end}</td><td>${c.room || html`<span className="badge badge-warn">TBC</span>`}</td><td className="small muted">${TS.model.weeksLabel(c.weeks)}</td></tr>`)}</tbody></table></div>
           </section>
           <section className="mod-section"><div className="section-title"><h2 className="h3">Assessments</h2><span className="small faint">${weightKnown ? weightKnown + '% of weighting known' : 'Weighting unknown'}</span></div>
             ${assessments.length === 0 ? html`<${TS.Empty} icon="FileText" title="No assessments found" action=${html`<button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('addTask', { moduleId: m.id })}>Add a deadline</button>`}>${incomplete ? 'The module page couldn’t be fully read, so deadlines may be missing.' : 'Add deadlines as they’re announced.'}<//>` : html`

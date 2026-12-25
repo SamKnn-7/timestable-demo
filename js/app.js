@@ -1,61 +1,25 @@
 /* App shell, navigation and routing. */
 (() => {
   const TS = window.TS;
-  const { html, Icon, useEffect, cx } = TS;
-  const T = TS.time;
+  const { html, useEffect } = TS;
 
-  const NAV = [
-    { id: 'today', label: 'Today', icon: 'House' },
-    { id: 'week', label: 'Week', icon: 'CalendarDays' },
-    { id: 'tasks', label: 'Tasks', icon: 'ListChecks' },
-    { id: 'modules', label: 'Modules', icon: 'Library' },
-    { id: 'insights', label: 'Insights', icon: 'ChartPie' },
-    { id: 'explore', label: 'Explore', icon: 'Compass' },
-    { id: 'preferences', label: 'Preferences', icon: 'SlidersHorizontal' },
-  ];
-
-  function TermCard({ st }) {
-    if (!st.semester) return null;
-    const { isBreak, isBefore, taught, label } = TS.model.weekInfo(st.semester, Date.now());
-    const n = st.semester.teachingWeeks;
-    return html`<div className="term" aria-label=${isBefore ? st.semester.label + ', ' + label.replace(/^S/, 's') : isBreak ? 'Reading week, after teaching week ' + taught + ' of ' + n : 'Teaching week ' + taught + ' of ' + n}>
-      <span>${st.semester.label}, ${isBreak || isBefore ? label.replace(/^[A-Z]/, (c) => c.toLowerCase()) : taught > n ? 'teaching has finished' : 'week ' + taught + ' of ' + n}</span>
-      <div className="term-weeks">${Array.from({ length: n }, (_, i) => html`<span key=${i} className=${i + 1 < taught || (isBreak && i + 1 === taught) ? 'past' : i + 1 === taught ? 'now' : ''}></span>`)}</div>
-    </div>`;
-  }
+  const NAV = [['today', 'Today'], ['week', 'Week'], ['tasks', 'Tasks'], ['modules', 'Modules'], ['insights', 'Insights'], ['explore', 'Explore'], ['preferences', 'Preferences']];
 
   function Shell({ route, children }) {
-    const st = TS.useStore();
-    const now = Date.now();
     const active = route.name === 'module' ? 'modules' : route.name || 'today';
-    const dueSoon = st.tasks.filter((t) => t.status !== 'done' && t.due && t.due > now && t.due < T.addDays(now, 7) && (t.assessmentId || t.source === 'user' || t.type === 'labreport')).length;
+    const link = ([id, label], className) => html`<a key=${id} className=${className} href=${'#' + id} aria-current=${active === id ? 'page' : null}>${label}</a>`;
     return html`<div className="app">
-      <nav className="rail" aria-label="Main">
+      <header className="bar">
         <${TS.Brand} />
-        <div className="nav">
-          ${NAV.map((n) => html`<a key=${n.id} className="nav-item" href=${'#' + n.id} aria-current=${active === n.id ? 'page' : null}>
-            <${Icon} name=${n.icon} size=${16} /><span>${n.label}</span>${n.id === 'tasks' && dueSoon > 0 && html`<span className="nav-count" title="Deadlines in the next 7 days">${dueSoon}</span>`}</a>`)}
-        </div>
-        <div className="rail-foot">
-          <${TermCard} st=${st} />
+        <nav className="nav" aria-label="Main">${NAV.map((n) => link(n, 'nav-item'))}</nav>
+        <div className="bar-end">
           <${TS.DemoFlag}>Simulated Loop connection<//>
           <${TS.UpgradeButton} />
+          <${TS.Menu} label="More" items=${[{ label: 'Explore modules', run: () => TS.go('explore') }, { label: 'Preferences', run: () => TS.go('preferences') }]} />
         </div>
-      </nav>
-      <div className="main">
-        <header className="topbar">
-          <${TS.Brand} />
-          <div className="row" style=${{ gap: '6px' }}>
-            ${st.semester && html`<span className="xs faint mono topbar-week">${TS.model.weekInfo(st.semester, now).label.replace(/^Week/, 'Wk')}</span>`}
-            <${TS.UpgradeButton} />
-            <${TS.Menu} label="More" items=${[{ label: 'Explore modules', icon: 'Compass', run: () => TS.go('explore') }, { label: 'Preferences', icon: 'SlidersHorizontal', run: () => TS.go('preferences') }]} />
-          </div>
-        </header>
-        <main id="main">${children}</main>
-      </div>
-      <nav className="tabbar" aria-label="Main">
-        ${NAV.slice(0, 5).map((n) => html`<a key=${n.id} href=${'#' + n.id} aria-current=${active === n.id ? 'page' : null}><${Icon} name=${n.icon} size=${20} /><span>${n.label}</span></a>`)}
-      </nav>
+      </header>
+      <div className="main"><main id="main">${children}</main></div>
+      <nav className="tabbar" aria-label="Main">${NAV.slice(0, 5).map((n) => link(n))}</nav>
     </div>`;
   }
 
@@ -64,7 +28,7 @@
     const route = TS.useRoute();
     useEffect(() => {
       const names = { today: 'Today', week: 'Week', tasks: 'Tasks', modules: 'Modules', module: route.param, insights: 'Insights', explore: 'Explore', preferences: 'Preferences' };
-      document.title = onboarded ? (names[route.name] || 'Today') + ' · ' + TS.brand.name : TS.brand.name + ' · Set up';
+      document.title = onboarded ? (names[route.name] || 'Today') + ', ' + TS.brand.name : 'Set up ' + TS.brand.name;
     }, [route, onboarded]);
     let view;
     if (!onboarded) view = html`<${TS.SetupView} />`;

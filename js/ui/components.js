@@ -53,10 +53,10 @@
     const ref = useDismiss(onClose);
     return html`
       <div className="overlay sheet-overlay" onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div className=${cx('sheet', hue != null && 'm')} style=${hue != null ? { '--h': hue } : null} role="dialog" aria-modal="true" aria-label=${title} ref=${ref}>
+        <div className="sheet" style=${hue != null ? TS.ink(hue) : null} role="dialog" aria-modal="true" aria-label=${title} ref=${ref}>
           <div className="sheet-head">
             <div className="grow">
-              ${eyebrow && html`<div className="row small muted">${eyebrow}</div>`}
+              ${eyebrow && html`<div className="sheet-over">${eyebrow}</div>`}
               <h2 className="h2">${title}</h2>
               ${headExtra}
             </div>
@@ -119,13 +119,13 @@
 
   function ModTag({ module, short }) {
     if (!module) return null;
-    return html`<span className="badge m" style=${{ '--h': module.hue }}><span className="pip"></span><span>${module.code}</span>${!short && html`<span style=${{ fontWeight: 500 }}>${module.name}</span>`}</span>`;
+    return html`<span className="modtag"><${TS.Tag} module=${module} />${!short && html` <span>${module.code} ${module.name}</span>`}</span>`;
   }
 
-  function Pip({ hue, lg }) { return html`<span className=${cx('pip m', lg && 'pip-lg')} style=${{ '--h': hue }}></span>`; }
+  function Pip({ hue, lg }) { return html`<span className=${cx('pip', lg && 'pip-lg')} style=${TS.ink(hue)}></span>`; }
 
-  function Meter({ value, hue, thin, label }) {
-    return html`<div className=${cx('meter', hue != null && 'm', thin && 'meter-thin')} style=${hue != null ? { '--h': hue } : null} role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(value * 100)} aria-label=${label}>
+  function Meter({ value, thin, label }) {
+    return html`<div className=${cx('meter', thin && 'meter-thin')} role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(value * 100)} aria-label=${label}>
       <div className="meter-fill" style=${{ width: Math.round(TS.clamp(value, 0, 1) * 100) + '%' }}></div>
     </div>`;
   }

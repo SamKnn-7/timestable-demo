@@ -83,28 +83,28 @@
           ${[['dayPlan', 'Morning summary of the day'], ['beforeSession', '10 minutes before each session'], ['deadlines', 'Deadlines 48 hours out'], ['replan', 'When a change needs your approval']].map(([k, l]) => html`<div key=${k} className="pref-row"><span>${l}</span><${TS.Switch} id=${'nt-' + k} checked=${n[k]} onChange=${(v) => A.updateNotifications({ [k]: v })} label=${html`<span className="sr-only">${l}</span>`} /></div>`)}
         <//>
         <${Section} title="Timetable source" desc="Where your classes come from.">
-          <div className="panel panel-pad stack-sm">
-            <div className="row-between wrap"><span className="row" style=${{ gap: '10px' }}><${Icon} name=${st.connection && st.connection.source === 'loop' ? 'Plug' : 'CalendarDays'} /><b>${st.connection ? st.connection.label : 'Not connected'}</b></span>
+          <div className="stack-sm">
+            <div className="row-between wrap"><b>${st.connection ? st.connection.label : 'Not connected'}</b>
               ${st.connection && st.connection.source === 'loop' && html`<span className="badge badge-warn">Simulated</span>`}</div>
             <span className="small muted">${st.connection ? 'Connected ' + T.fmtDate(st.connection.at) + ' · ' + st.classes.length + ' weekly classes · ' + st.modules.length + ' modules' : ''}</span>
             <div className="row wrap" style=${{ marginTop: '6px' }}>
-              ${st.connection && st.connection.source === 'loop' && html`<button className="btn btn-secondary btn-sm" onClick=${() => A.simulateLoopChange()}><${Icon} name="RefreshCw" />Simulate a change from Loop</button>`}
-              <button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('importAgain')}><${Icon} name="CalendarDays" />Import a newer calendar file</button>
+              ${st.connection && st.connection.source === 'loop' && html`<button className="btn btn-secondary btn-sm" onClick=${() => A.simulateLoopChange()}>Simulate a change from Loop</button>`}
+              <button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('importAgain')}>Import a newer calendar file</button>
               <button className="btn btn-ghost btn-sm" onClick=${() => A.resetAll()}>Disconnect and set up again</button>
             </div>
           </div>
-          ${st.exceptions.length > 0 && html`<div className="stack-sm"><span className="small" style=${{ fontWeight: 600 }}>One-off changes</span>${st.exceptions.map((e) => html`<div key=${e.key} className="row-between small"><span>${e.type === 'cancel' ? 'Cancelled' : 'Moved'}: <span className="mono">${e.key.split('@')[0].replace(/^c\d+-/, '').toUpperCase()}</span> on ${e.key.split('@')[1]}${e.type === 'move' ? ' → ' + T.fmtDate(e.start) + ' ' + T.fmtRange(e.start, e.end) : ''}</span><button className="btn btn-ghost btn-sm" onClick=${() => A.restoreOccurrence(e.key)}>Undo</button></div>`)}</div>`}
+          ${st.exceptions.length > 0 && html`<div className="stack-sm"><span className="small" style=${{ fontWeight: 600 }}>One-off changes</span>${st.exceptions.map((e) => html`<div key=${e.key} className="row-between small"><span>${e.type === 'cancel' ? 'Cancelled' : 'Moved'}: <span className="mono">${e.key.split('@')[0].replace(/^c\d+-/, '').toUpperCase()}</span> on ${T.fmtDate(TS.parseDateInput(e.key.split('@')[1]))}${e.type === 'move' ? ' to ' + T.fmtDate(e.start) + ' ' + T.fmtRange(e.start, e.end) : ''}</span><button className="btn btn-ghost btn-sm" onClick=${() => A.restoreOccurrence(e.key)}>Undo</button></div>`)}</div>`}
         <//>
         <${Section} title="Your data" desc="Stored only in this browser (local storage). Clearing site data removes it.">
-          <div className="row wrap"><button className="btn btn-primary btn-sm" onClick=${download}><${Icon} name="FileText" />Export my data</button><button className="btn btn-secondary btn-sm" onClick=${() => setShowData(!showData)}>${showData ? 'Hide' : 'Show'} my data as JSON</button>${showData && html`<button className="btn btn-secondary btn-sm" onClick=${copy}><${Icon} name="Copy" />Copy</button>`}</div>
-          ${showData && html`<pre id="data-box" className="codebox">${json}</pre>`}
+          <div className="row wrap"><button className="btn btn-secondary btn-sm" onClick=${download}>Export my data</button><button className="btn btn-secondary btn-sm" onClick=${() => setShowData(!showData)}>${showData ? 'Hide' : 'Show'} my data as JSON</button>${showData && html`<button className="btn btn-secondary btn-sm" onClick=${copy}>Copy</button>`}</div>
+          ${showData && html`<pre id="data-box" className="codebox" tabIndex="0" aria-label="My data as JSON">${json}</pre>`}
         <//>
         <${Section} title="Test results" desc="For students testing the app. Counted on this device and never sent by itself.">
-          <div><button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('shareResults')}><${Icon} name="FileText" />Share my test results</button></div>
+          <div><button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('shareResults')}>Share my test results</button></div>
         <//>
         <${Section} title="Delete everything" desc="Removes your timetable, tasks, check-ins and preferences from this browser.">
           <div className="field" style=${{ maxWidth: '360px' }}><label className="field-label" htmlFor="del-confirm">Type DELETE to confirm</label><input id="del-confirm" className="input mono" value=${confirmDel} onChange=${(e) => setConfirmDel(e.target.value)} /></div>
-          <div><button className="btn btn-danger btn-sm" disabled=${confirmDel !== 'DELETE'} onClick=${() => { A.resetAll(); TS.toast('Everything was deleted from this browser.'); }}><${Icon} name="Trash2" />Delete my data</button></div>
+          <div><button className="btn btn-danger btn-sm" disabled=${confirmDel !== 'DELETE'} onClick=${() => { A.resetAll(); TS.toast('Everything was deleted from this browser.'); }}>Delete my data</button></div>
         <//>
       </div>
     </div>`;

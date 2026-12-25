@@ -1,7 +1,7 @@
-/* Insights: the Week Dial and analytics derived only from recorded data. */
+/* Insights: where the week goes, derived only from recorded data. */
 (() => {
   const TS = window.TS;
-  const { html, Icon, useState, useMemo, cx } = TS;
+  const { html, useState, useMemo, cx } = TS;
   const T = TS.time;
 
   const CATS = {
@@ -11,7 +11,6 @@
     other: { label: 'Other commitments', color: 'var(--cat-other)', kinds: ['personal'] },
   };
   const catOfKind = (k) => Object.keys(CATS).find((c) => CATS[c].kinds.includes(k)) || 'other';
-  const modColor = (hue, alpha = 1) => `oklch(var(--m-solid-l) var(--m-solid-c) ${hue} / ${alpha})`;
 
   /** Allocation for one week. mode 'planned' uses the plan; 'logged' uses check-ins (classes counted as scheduled once they've happened). */
   function allocate(st, ws, mode, now) {
@@ -60,59 +59,30 @@
     return { list, total, hourly, occ, sessions };
   }
 
-  function arc(cx, cy, r0, r1, a0, a1) {
-    a1 = Math.min(a1, a0 + 359.99);
-    const p = (r, a) => [cx + r * Math.cos(((a - 90) * Math.PI) / 180), cy + r * Math.sin(((a - 90) * Math.PI) / 180)];
-    const L = a1 - a0 > 180 ? 1 : 0;
-    const [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
-    return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r1} ${r1} 0 ${L} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}L${x2.toFixed(2)} ${y2.toFixed(2)}A${r0} ${r0} 0 ${L} 0 ${x3.toFixed(2)} ${y3.toFixed(2)}Z`;
+  /** The week as one bar. It repeats the list below it, so it is a picture for screen readers and a shortcut for the mouse. */
+  function WeekBar({ list, total, selected, onSelect }) {
+    const pct = (c) => Math.round((c.minutes / total) * 100) + '%';
+    return html`<div className="weekbar" role="img" aria-label=${'The week in one bar: ' + list.map((c) => c.label + ' ' + pct(c)).join(', ')}>
+      ${list.map((c) => html`<div key=${c.id} className=${cx('weekbar-seg', c.module && 'm', selected === c.id && 'is-on')} style=${{ flexGrow: c.minutes, ...(c.module ? { '--h': c.hue } : null) }}
+        title=${(c.module ? c.label + ' ' + c.name : c.label) + ': ' + T.fmtHours(c.minutes) + ', ' + pct(c)} onClick=${() => onSelect(selected === c.id ? null : c.id)}>
+        <span><b>${c.label}</b>${T.fmtHours(c.minutes)}</span></div>`)}
+    </div>`;
   }
 
-  function slotColor(st, key, dimmed) {
-    if (!key) return { fill: 'var(--track)' };
-    const [type, id] = key.split(':');
-    if (type === 'k') return { fill: CATS[id].color, opacity: dimmed ? 0.18 : 1 };
-    const m = TS.sel.module(st, id);
-    const hue = m ? m.hue : 260;
-    return { fill: modColor(hue, type === 's' ? 0.5 : 1), opacity: dimmed ? 0.18 : 1 };
-  }
-
-  function WeekDial({ st, data, selected, onSelect, mode }) {
-    const C = 200;
-    const gap = data.list.length > 1 ? 1.4 : 0;
-    let a = 0;
-    const segs = data.list.map((c) => {
-      const sweep = (c.minutes / data.total) * 360;
-      const s = { c, a0: a + gap / 2, a1: a + sweep - gap / 2 };
-      a += sweep;
-      return s;
-    });
-    // Chronological outer ring: merge equal neighbours into runs.
-    const runs = [];
-    data.hourly.forEach((k, h) => { const last = runs[runs.length - 1]; if (last && last.k === k) last.n++; else runs.push({ k, h, n: 1 }); });
-    const selKey = selected ? (CATS[selected] ? 'k:' + selected : null) : null;
-    const runDim = (k) => selected && k && !(k === selKey || k === 'c:' + selected || k === 's:' + selected);
-    const sel = data.list.find((c) => c.id === selected);
-    return html`<div className="dial-wrap">
-      <svg viewBox="-10 -10 420 420" role="group" aria-label=${'Week dial: ' + T.fmtHours(data.total) + ' ' + mode}>
-        <title>Where the week goes</title>
-        ${runs.map((r, i) => { const col = slotColor(st, r.k, runDim(r.k)); return html`<path key=${'r' + i} d=${arc(C, C, 178, 192, (r.h / 168) * 360, ((r.h + r.n) / 168) * 360)} style=${{ fill: col.fill, opacity: col.opacity == null ? 1 : col.opacity, transition: 'opacity .2s' }} />`; })}
-        ${Array.from({ length: 7 }, (_, d) => { const ang = ((d * 24) / 168) * 360 - 90; const r0 = 174, r1 = 196; const x0 = C + r0 * Math.cos((ang * Math.PI) / 180), y0 = C + r0 * Math.sin((ang * Math.PI) / 180), x1 = C + r1 * Math.cos((ang * Math.PI) / 180), y1 = C + r1 * Math.sin((ang * Math.PI) / 180);
-          const mid = (((d + 0.5) * 24) / 168) * 360 - 90; const lx = C + 164 * Math.cos((mid * Math.PI) / 180), ly = C + 164 * Math.sin((mid * Math.PI) / 180);
-          return html`<g key=${'d' + d}><line x1=${x0} y1=${y0} x2=${x1} y2=${y1} style=${{ stroke: 'var(--bg)', strokeWidth: 2.5 }} />
-            <text x=${lx} y=${ly} textAnchor="middle" dominantBaseline="central" style=${{ fill: 'var(--text-3)', fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 500 }}>${T.DOW[d]}</text></g>`; })}
-        ${segs.length === 0 && html`<circle cx=${C} cy=${C} r="132" style=${{ fill: 'none', stroke: 'var(--track)', strokeWidth: 38 }} />`}
-        ${segs.map((s) => { const on = selected === s.c.id; const dim = selected && !on; const fill = s.c.module ? modColor(s.c.hue) : s.c.color; return html`<path key=${s.c.id} className="dial-seg" tabIndex="0" role="button"
-            aria-label=${(s.c.module ? s.c.label + ' ' + s.c.name : s.c.label) + ': ' + T.fmtHours(s.c.minutes) + ', ' + Math.round((s.c.minutes / data.total) * 100) + '%'} aria-pressed=${on}
-            d=${arc(C, C, on ? 108 : 112, on ? 156 : 150, s.a0, s.a1)} style=${{ fill, opacity: dim ? 0.3 : 1 }}
-            onClick=${() => onSelect(on ? null : s.c.id)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(on ? null : s.c.id))} />`; })}
-      </svg>
-      <div className="dial-center"><div className="dial-center-inner">
-        ${sel ? html`<span className="dial-label">${sel.module ? sel.label : sel.label}</span>
-            <span className="dial-big">${T.fmtHours(sel.minutes)}</span>
-            <span className="dial-cap">${Math.round((sel.minutes / data.total) * 100)}% of tracked time${sel.module ? html`<br />${T.fmtHours(sel.classMin)} classes · ${T.fmtHours(sel.studyMin)} study` : ''}</span>`
-          : html`<span className="dial-big">${T.fmtHours(data.total)}</span><span className="dial-cap">${mode === 'planned' ? 'planned this week' : 'logged so far'}<br />Select a segment</span>`}
-      </div></div>
+  function TimeRow({ c, total, max, on, onSelect }) {
+    const width = (min) => ({ width: (min / max) * 100 + '%' });
+    return html`<div className="time-item">
+      <button type="button" className=${cx('time-row', c.module && 'm')} style=${c.module ? { '--h': c.hue } : null} aria-pressed=${on} onClick=${onSelect}>
+        <span className="time-name">${c.module ? html`<span className="faint">${c.label}</span> ${c.name}` : c.label}</span>
+        <span className="time-bar" aria-hidden="true">${c.module
+          ? html`${c.classMin > 0 && html`<i style=${width(c.classMin)}></i>`}${c.studyMin > 0 && html`<i className="is-study" style=${width(c.studyMin)}></i>`}`
+          : html`<i style=${{ ...width(c.minutes), background: c.color }}></i>`}</span>
+        <span className="v">${T.fmtHours(c.minutes)}</span><span className="v faint">${Math.round((c.minutes / total) * 100)}%</span>
+      </button>
+      ${on && html`<div className="breakdown">
+        ${c.module && html`<div className="row-between"><b>Classes ${T.fmtHours(c.classMin)}, study ${T.fmtHours(c.studyMin)}</b></div>`}
+        ${[...c.items.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => html`<div key=${k} className="row-between"><span>${k}</span><span>${T.fmtHours(v)}</span></div>`)}
+        ${c.module && html`<a className="small" href=${'#module-' + c.id.toLowerCase()}>Open ${c.label}</a>`}</div>`}
     </div>`;
   }
 
@@ -166,6 +136,10 @@
     const days14 = Array.from({ length: 14 }, (_, i) => { const d = T.addDays(T.dayStart(now), i - 13); return { d, min: TS.sum(logs.filter((l) => T.sameDay(l.sessionStart || l.at, d)), (l) => l.actualMin) }; });
     const maxDay = Math.max(30, ...days14.map((x) => x.min));
     const loadMax = Math.max(60, ...dayTotals);
+    const ranked = data.list.slice().sort((a, b) => b.minutes - a.minutes);
+    const otherMin = data.total - classMin - studyMin;
+    const split = [[classMin, 'classes'], [studyMin, 'study'], [otherMin, 'other commitments']].filter(([v]) => v > 0).map(([v, l]) => T.fmtHours(v) + ' ' + l);
+    const select = (id) => setSelected(selected === id ? null : id);
 
     return html`<div className="page">
       <header className="page-head">
@@ -175,42 +149,35 @@
           <${TS.Seg} label="Source" value=${mode} onChange=${(v) => { setMode(v); setSelected(null); }} options=${[{ value: 'planned', label: 'Planned' }, { value: 'logged', label: 'Logged' }]} />
         </div>
       </header>
-      ${mode === 'logged' && !logs.length && html`<div className="notice" style=${{ marginBottom: '18px' }}><${Icon} name="Info" /><div><strong>No study logged yet.</strong> Check in after sessions and this view fills in. Until then it only shows classes and commitments that have already happened (counted as scheduled; attendance isn’t tracked).</div></div>`}
-      <div className="ins-top">
-        <${WeekDial} st=${st} data=${data} selected=${selected} onSelect=${setSelected} mode=${mode} />
-        <div className="stack" style=${{ gap: '18px', minWidth: 0 }}>
-          <div className="legend" role="group" aria-label="Categories">
-            ${data.list.map((c) => html`<button key=${c.id} type="button" className="legend-row" aria-pressed=${selected === c.id} onClick=${() => setSelected(selected === c.id ? null : c.id)}>
-              <span className="sw" style=${{ background: c.module ? modColor(c.hue) : c.color }}></span>
-              <span className="truncate">${c.module ? html`<span className="mono" style=${{ fontSize: '12px' }}>${c.label}</span> ${c.name}` : c.label}</span>
-              <span className="v">${T.fmtHours(c.minutes)}</span><span className="v">${Math.round((c.minutes / data.total) * 100)}%</span></button>`)}
-            ${data.list.length === 0 && html`<p className="small muted">Nothing to show for this week yet.</p>`}
-          </div>
-          ${(() => { const c = data.list.find((x) => x.id === selected); if (!c) return html`<p className="xs faint">Inner ring: clockwise from the top, in the order of this list. Outer ring: Monday to Sunday, hour by hour. Solid is fixed time and tint is study.</p>`;
-            return html`<div className="breakdown"><b>${c.module ? c.label + ' ' + c.name : c.label}</b>
-              ${[...c.items.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => html`<div key=${k} className="row-between"><span className="muted">${k}</span><span className="mono xs">${T.fmtHours(v)}</span></div>`)}
-              ${c.module && html`<a className="small" href=${'#module-' + c.id.toLowerCase()}>Open ${c.label}</a>`}</div>`; })()}
-        </div>
-      </div>
+      ${mode === 'logged' && !logs.length && html`<p className="ins-note"><strong>No study logged yet.</strong> Check in after sessions and this view fills in. Until then it only shows classes and commitments that have already happened (counted as scheduled; attendance isn’t tracked).</p>`}
+      <section aria-label="Total">
+        <p className="ins-total"><b>${T.fmtHours(data.total)}</b> ${mode === 'logged' ? 'logged so far' : period === 'this' ? 'planned this week' : 'planned next week'}</p>
+        ${ranked.length === 0 ? html`<p className="muted">Nothing to show for this week yet.</p>` : html`<${TS.Fragment}>
+          <p className="muted">${split.join(', ')}.</p>
+          <${WeekBar} list=${ranked} total=${data.total} selected=${selected} onSelect=${setSelected} />
+          <div role="group" aria-label="Categories">${ranked.map((c) => html`<${TimeRow} key=${c.id} c=${c} total=${data.total} max=${ranked[0].minutes} on=${selected === c.id} onSelect=${() => select(c.id)} />`)}</div>
+          <p className="ins-key"><span><span className="key pat-class"></span>Classes and fixed time</span><span><span className="key pat-study"></span>Study</span><span>Select a row to see what’s in it.</span></p>
+        <//>`}
+      </section>
 
       <div className="ins-grid">
-        <section className="panel panel-pad"><h2 className="panel-title" style=${{ marginBottom: '6px' }}>Patterns this week</h2>
-          ${insights.length ? insights.map((x, i) => html`<div key=${i} className="insight"><${Icon} name="ArrowRight" size=${15} />${x}</div>`) : html`<p className="small muted">Insights appear once there is something in this week to compare.</p>`}
+        <section><h2 className="h3">Patterns this week</h2>
+          ${insights.length ? insights.map((x, i) => html`<p key=${i} className="insight">${x}</p>`) : html`<p className="small muted">Insights appear once there is something in this week to compare.</p>`}
         </section>
-        <section className="panel panel-pad stack-sm"><h2 className="panel-title" style=${{ marginBottom: '6px' }}>Load by day</h2>
+        <section><h2 className="h3">Load by day</h2>
           <div className="dayload">${dayTotals.map((tot, i) => { const d = T.addDays(ws, i), e = T.addDays(d, 1); const cls = TS.sum(data.occ.filter((o) => o.source === 'class' && o.start >= d && o.start < e), (o) => (o.end - o.start) / T.MIN); const oth = TS.sum(data.occ.filter((o) => o.source !== 'class' && o.start >= d && o.start < e), (o) => (o.end - o.start) / T.MIN); const stu = tot - cls - oth;
             return html`<div key=${i} className="dayload-row"><span>${T.DOW[i]}</span><div className="bars" role="img" aria-label=${T.DOW_LONG[i] + ': ' + T.fmtHours(cls) + ' classes, ' + T.fmtHours(stu) + ' study, ' + T.fmtHours(oth) + ' other'}>
-              <i style=${{ width: (cls / loadMax) * 100 + '%', background: 'var(--text-2)' }}></i><i className="pat-study" style=${{ width: (stu / loadMax) * 100 + '%' }}></i><i className=${oth ? 'pat-other' : ''} style=${{ width: (oth / loadMax) * 100 + '%' }}></i></div><span className="v">${T.fmtHours(tot)}</span></div>`; })}</div>
-          <div className="row wrap xs faint" style=${{ gap: '14px', marginTop: '6px' }}><span><span className="cal-legend"><span className="sw" style=${{ background: 'var(--text-2)', borderColor: 'transparent' }}></span></span>Classes</span><span><span className="cal-legend"><span className="sw pat-study" style=${{ borderColor: 'transparent' }}></span></span>Study</span><span><span className="cal-legend"><span className="sw pat-other" style=${{ borderColor: 'transparent' }}></span></span>Work & activities</span></div>
+              ${[[cls, 'pat-class'], [stu, 'pat-study'], [oth, 'pat-other']].map(([v, k]) => v > 0 && html`<i key=${k} className=${k} style=${{ width: (v / loadMax) * 100 + '%' }}></i>`)}</div><span className="v">${T.fmtHours(tot)}</span></div>`; })}</div>
+          <p className="ins-key"><span><span className="key pat-class"></span>Classes</span><span><span className="key pat-study"></span>Study</span><span><span className="key pat-other"></span>Work and activities</span></p>
         </section>
-        <section className="panel panel-pad stack-sm"><h2 className="panel-title" style=${{ marginBottom: '6px' }}>Estimates vs reality</h2>
+        <section><h2 className="h3">Estimates and actual time</h2>
           ${estRows.length === 0 ? html`<p className="small muted">Log a few sessions with the time they really took, and this compares them with the plan by type of work. It needs at least three of a kind before it says anything.</p>`
           : html`<table className="tbl"><thead><tr><th>Type</th><th>Logged</th><th>Planned</th><th>Actual</th><th>Diff.</th></tr></thead><tbody>
-            ${estRows.map(([k, v]) => { const r = v.actual / v.planned - 1; return html`<tr key=${k}><td>${k}</td><td className="mono">${v.n}</td><td className="mono">${T.fmtHours(v.planned)}</td><td className="mono">${T.fmtHours(v.actual)}</td><td className="mono" style=${{ color: Math.abs(r) < 0.1 ? 'var(--text-2)' : r > 0 ? 'var(--warn)' : 'var(--ok)' }}>${r >= 0 ? '+' : '−'}${Math.round(Math.abs(r) * 100)}%${v.n < 3 ? '*' : ''}</td></tr>`; })}
-          </tbody></table><span className="xs faint">* fewer than three sessions, so treat as a hint.</span>`}
+            ${estRows.map(([k, v]) => { const r = v.actual / v.planned - 1; return html`<tr key=${k}><td>${k}</td><td className="mono">${v.n}</td><td className="mono">${T.fmtHours(v.planned)}</td><td className="mono">${T.fmtHours(v.actual)}</td><td className="mono">${r >= 0 ? '+' : '−'}${Math.round(Math.abs(r) * 100)}%${v.n < 3 ? '*' : ''}</td></tr>`; })}
+          </tbody></table><p className="xs faint" style=${{ marginTop: '8px' }}>* Fewer than three sessions, so treat it as a hint.</p>`}
         </section>
-        <section className="panel panel-pad stack-sm"><h2 className="panel-title" style=${{ marginBottom: '6px' }}>Consistency, last 14 days</h2>
-          <div className="streak" role="img" aria-label=${'Logged study for the last 14 days: ' + (days14.filter((x) => x.min).map((x) => T.fmtDate(x.d) + ' ' + T.fmtDur(x.min)).join(', ') || 'nothing yet')}>${days14.map((x) => html`<span key=${x.d} title=${T.fmtDate(x.d) + ': ' + (x.min ? T.fmtDur(x.min) : 'nothing logged')} style=${x.min ? { background: `color-mix(in oklab, var(--accent) ${Math.round(25 + (x.min / maxDay) * 75)}%, var(--track))` } : null}></span>`)}</div>
+        <section><h2 className="h3">Consistency, last 14 days</h2>
+          <div className="streak" role="img" aria-label=${'Logged study for the last 14 days: ' + (days14.filter((x) => x.min).map((x) => T.fmtDate(x.d) + ' ' + T.fmtDur(x.min)).join(', ') || 'nothing yet')}>${days14.map((x) => html`<span key=${x.d} title=${T.fmtDate(x.d) + ': ' + (x.min ? T.fmtDur(x.min) : 'nothing logged')} style=${x.min ? { background: `color-mix(in oklab, var(--fill) ${Math.round(25 + (x.min / maxDay) * 75)}%, var(--track))` } : null}></span>`)}</div>
           <p className="small muted">${logs.length ? 'Studied on ' + TS.plural(days14.filter((x) => x.min).length, 'day') + ' of the last 14, ' + T.fmtHours(TS.sum(days14, (x) => x.min)) + ' in total.' : 'Nothing logged yet. Each square fills in on days you check in study.'}</p>
         </section>
       </div>

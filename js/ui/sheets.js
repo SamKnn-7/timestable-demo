@@ -15,13 +15,13 @@
     const [actual, setActual] = useState(Math.max(5, Math.round((elapsedMin || planned) / 5) * 5));
     const [fraction, setFraction] = useState(0.5);
     const save = () => { A.checkIn(s.id, status, { actualMin: status === 'missed' ? 0 : actual, fraction }); onDone && onDone(); };
-    return html`<div className="stack" style=${{ gap: '12px' }}>
+    return html`<div className="stack">
       <${TS.Seg} block label="How did it go?" value=${status} onChange=${setStatus} options=${[{ value: 'done', label: 'Done' }, { value: 'partial', label: 'Partly done' }, { value: 'missed', label: 'Didn’t happen' }]} />
       ${status === 'partial' && html`<div className="field"><span className="field-label">How much of the planned work got done?</span>
         <${TS.Seg} label="Share done" value=${fraction} onChange=${setFraction} options=${[{ value: 0.25, label: 'A quarter' }, { value: 0.5, label: 'About half' }, { value: 0.75, label: 'Most of it' }]} /></div>`}
       ${status !== 'missed' && html`<div className="field"><span className="field-label">Time actually spent</span>
-        <div className="row"><${TS.Stepper} label="Minutes spent" value=${actual} min=${5} max=${300} step=${5} format=${(v) => T.fmtDur(v)} onChange=${setActual} />
-        <span className="xs faint">Planned ${T.fmtDur(planned)}. This trains your estimates.</span></div></div>`}
+        <div className="form-end"><${TS.Stepper} label="Minutes spent" value=${actual} min=${5} max=${300} step=${5} format=${(v) => T.fmtDur(v)} onChange=${setActual} />
+        <span className="small muted">Planned ${T.fmtDur(planned)}. This trains your estimates.</span></div></div>`}
       ${status === 'missed' && html`<p className="small muted">No problem. TimeStable will suggest a new slot for this work; you approve it before anything moves.</p>`}
       <div><button className="btn btn-primary" onClick=${save}>${status === 'missed' ? 'Find a new slot' : 'Save check-in'}</button></div>
     </div>`;
@@ -35,16 +35,16 @@
     const dur = s.end - s.start;
     const start = T.at(parseDateInput(day), time);
     const check = TS.engine.checkMove(st, s, start, start + dur, now);
-    return html`<div className="stack" style=${{ gap: '10px' }}>
-      <div className="row wrap">
-        <input className="input" type="date" aria-label="Day" style=${{ width: '170px' }} value=${day} min=${dateInputValue(now)} onChange=${(e) => e.target.value && setDay(e.target.value)} />
+    return html`<div className="stack">
+      <div className="when">
+        <input className="input" type="date" aria-label="Day" value=${day} min=${dateInputValue(now)} onChange=${(e) => e.target.value && setDay(e.target.value)} />
         <${TS.TimeInput} label="Start time" value=${time} onChange=${setTime} />
-        <span className="small faint mono">to ${T.hm(start + dur)}</span>
+        <span className="when-end">to ${T.hm(start + dur)}</span>
       </div>
       ${!check.ok && html`<div className="field-error">${check.error}</div>`}
-      ${check.ok && check.warnings.map((w) => html`<div key=${w} className="notice notice-warn" style=${{ padding: '8px 12px' }}><${Icon} name="TriangleAlert" /><div>${w}</div></div>`)}
-      <div className="row"><button className="btn btn-primary btn-sm" disabled=${!check.ok} onClick=${() => { if (A.moveSession(s.id, start, start + dur)) onDone(); }}>Move and pin</button>
-        <span className="xs faint">Pinned sessions stay put when the plan changes.</span></div>
+      ${check.ok && check.warnings.map((w) => html`<div key=${w} className="notice notice-warn"><${Icon} name="TriangleAlert" /><div>${w}</div></div>`)}
+      <div className="form-end"><button className="btn btn-primary" disabled=${!check.ok} onClick=${() => { if (A.moveSession(s.id, start, start + dur)) onDone(); }}>Move and pin</button>
+        <span className="small muted">Pinned sessions stay put when the plan changes.</span></div>
     </div>`;
   }
 
@@ -63,39 +63,42 @@
     const elapsed = active ? Math.round((now - st.active.startedAt) / T.MIN) : null;
     const statusBadge = { done: ['badge-ok', 'Done'], partial: ['badge-warn', 'Partly done'], missed: ['badge-danger', 'Missed'] }[s.status];
     const close = TS.closeOverlay;
+    // One filled button at a time: an open form has its own, otherwise it's the likeliest next step.
+    const main = mode || active || (!past && s.start - now < 2 * T.HOUR) ? null : past ? 'checkin' : 'move';
     return html`<${TS.Sheet} onClose=${close} hue=${m ? m.hue : null}
       eyebrow=${html`<${TS.ModTag} module=${m} short /><span>${TS.typeLabel(s.type)}${s.parts > 1 ? ' · part ' + s.part + ' of ' + s.parts : ''}</span>`}
       title=${s.title}
       headExtra=${html`<div className="row wrap" style=${{ gap: '8px' }}>
         <span className="mono small muted">${T.fmtDate(s.start)} · ${T.fmtRange(s.start, s.end)} · ${T.fmtDur((s.end - s.start) / T.MIN)}</span>
         ${statusBadge && html`<span className=${'badge ' + statusBadge[0]}>${statusBadge[1]}${s.actualMin ? ' · ' + T.fmtDur(s.actualMin) : ''}</span>`}
-        ${s.pinned && html`<span className="badge badge-accent"><${Icon} name="Pin" size=${11} />Pinned by you</span>`}
+        ${s.pinned && html`<span className="badge">Pinned by you</span>`}
         ${s.usedFlex && html`<span className="badge">Uses flex time</span>`}
       </div>`}
       footer=${s.status === 'planned' ? html`
-        ${!past && !active && s.start - now < 2 * T.HOUR && html`<button className="btn btn-primary" onClick=${() => A.startSession(id)}><${Icon} name="Play" />Start now</button>`}
-        ${active && html`<button className="btn btn-primary" onClick=${() => setMode('checkin')}><${Icon} name="Square" />Finish (${T.fmtDur(Math.max(1, elapsed))})</button>`}
-        <button className="btn btn-secondary" onClick=${() => setMode(mode === 'checkin' ? null : 'checkin')}><${Icon} name="Check" />${past ? 'Check in' : 'Log it'}</button>
-        ${!past && html`<button className="btn btn-secondary" onClick=${() => setMode(mode === 'move' ? null : 'move')}><${Icon} name="CalendarClock" />Move</button>`}
+        ${!past && !active && s.start - now < 2 * T.HOUR && html`<button className=${mode ? 'btn btn-secondary' : 'btn btn-primary'} onClick=${() => A.startSession(id)}>Start now</button>`}
+        ${active && html`<button className=${mode ? 'btn btn-secondary' : 'btn btn-primary'} onClick=${() => setMode('checkin')}>Finish (${T.fmtDur(Math.max(1, elapsed))})</button>`}
+        <button className=${main === 'checkin' ? 'btn btn-primary' : 'btn btn-secondary'} aria-expanded=${mode === 'checkin'} onClick=${() => setMode(mode === 'checkin' ? null : 'checkin')}>${past ? 'Check in' : 'Log it'}</button>
+        ${!past && html`<button className=${main === 'move' ? 'btn btn-primary' : 'btn btn-secondary'} aria-expanded=${mode === 'move'} onClick=${() => setMode(mode === 'move' ? null : 'move')}>Move</button>`}
         <${TS.Menu} label="More actions" items=${[
           { label: s.pinned ? 'Unpin (let replans move it)' : 'Pin to this time', icon: s.pinned ? 'PinOff' : 'Pin', run: () => A.togglePin(id) },
           ...(t ? [{ label: 'Needs 30 more minutes', icon: 'Hourglass', run: () => { close(); A.needsMoreTime(t.id, 30); } }, { label: 'Needs 1 more hour', icon: 'Hourglass', run: () => { close(); A.needsMoreTime(t.id, 60); } }] : []),
           ...(!past ? [{ label: 'Skip this session', icon: 'CircleX', run: () => { close(); A.checkIn(id, 'missed'); } }] : []),
-        ]} />` : html`<button className="btn btn-secondary" onClick=${() => A.undoCheckIn(id)}><${Icon} name="Undo2" />Undo check-in</button>`}>
+        ]} />` : html`<button className="btn btn-secondary" onClick=${() => A.undoCheckIn(id)}>Undo check-in</button>`}>
       ${warnings.length > 0 && html`<div className="notice notice-warn"><${Icon} name="TriangleAlert" /><div>${warnings.join('. ')}.</div></div>`}
-      ${mode === 'checkin' && html`<section className="panel panel-pad"><${CheckInForm} s=${s} elapsedMin=${elapsed} onDone=${close} /></section>`}
-      ${mode === 'move' && html`<section className="panel panel-pad"><${MoveForm} s=${s} onDone=${() => setMode(null)} /></section>`}
-      ${s.why && html`<section className="why"><b>Why it’s here</b><span>${s.why}</span></section>`}
+      ${mode === 'checkin' && html`<section className="sheet-form"><${CheckInForm} s=${s} elapsedMin=${elapsed} onDone=${close} /></section>`}
+      ${mode === 'move' && html`<section className="sheet-form"><${MoveForm} s=${s} onDone=${() => setMode(null)} /></section>`}
+      ${s.why && html`<section className="why"><h3 className="panel-title">Why it’s here</h3><p>${s.why}</p></section>`}
       ${t && html`<section className="stack-sm">
-        <div className="eyebrow">Task</div>
-        <div className="row-between"><span style=${{ fontWeight: 600 }}>${t.title}</span>${t.weight != null && html`<span className="badge">${t.weight}%</span>`}</div>
+        <h3 className="panel-title">Task</h3>
         <dl className="kv">
-          <dt>${t.type === 'examprep' ? 'Exam period' : 'Deadline'}</dt><dd className="mono small">${t.type === 'examprep' ? 'Starts ' + T.fmtDate(t.due) : t.due ? T.fmtWhen(t.due, now) + ' (' + T.fmtRel(t.due, now) + ')' : 'No deadline'}</dd>
-          <dt>Progress</dt><dd><div className="stack-sm" style=${{ gap: '6px' }}><${TS.Meter} value=${prog.pct} hue=${m && m.hue} label="Task progress" /><span className="xs faint">${T.fmtDur(prog.done)} of ${T.fmtDur(prog.est)} estimated</span></div></dd>
-          ${t.description && html`<dt>Notes</dt><dd className="small muted">${t.description}</dd>`}
+          ${t.title !== s.title && html`<dt>Name</dt><dd>${t.title}</dd>`}
+          ${t.weight != null && html`<dt>Weight</dt><dd>${t.weight}%${m ? ' of ' + m.code : ''}</dd>`}
+          <dt>${t.type === 'examprep' ? 'Exam period' : 'Deadline'}</dt><dd>${t.type === 'examprep' ? 'Starts ' + T.fmtDate(t.due) : t.due ? T.fmtWhen(t.due, now) + ' (' + T.fmtRel(t.due, now) + ')' : 'No deadline'}</dd>
+          <dt>Progress</dt><dd><div className="stack-sm"><${TS.Meter} value=${prog.pct} hue=${m && m.hue} label="Task progress" /><span>${T.fmtDur(prog.done)} of ${T.fmtDur(prog.est)} estimated</span></div></dd>
+          ${t.description && html`<dt>Notes</dt><dd>${t.description}</dd>`}
         </dl>
         ${t.subtasks && t.subtasks.length > 0 && html`<div className="subtasks">${t.subtasks.map((x) => html`<label key=${x.id} className=${cx('subtask', x.done && 'done')}><input type="checkbox" checked=${x.done} onChange=${() => A.toggleSubtask(t.id, x.id)} /><span>${x.title}</span></label>`)}</div>`}
-        ${t.type === 'prelab' && m && m.labChecklist && html`<div className="aid"><div className="aid-head"><${Icon} name="ListChecks" /><span className="small" style=${{ fontWeight: 600 }}>Pre-lab checklist</span><span className="xs faint" style=${{ marginLeft: 'auto' }}>From the lab sheet</span></div><div className="aid-body"><ol>${m.labChecklist.map((c) => html`<li key=${c}>${c}</li>`)}</ol></div></div>`}
+        ${t.type === 'prelab' && m && m.labChecklist && html`<div className="prelab"><h3 className="panel-title">Pre-lab checklist <span className="faint">from the lab sheet</span></h3><ol>${m.labChecklist.map((c) => html`<li key=${c}>${c}</li>`)}</ol></div>`}
         <div><button className="link-btn small" onClick=${() => { close(); TS.go('tasks'); setTimeout(() => TS.openOverlay('task', { id: t.id }), 50); }}>Open task details</button></div>
       </section>`}
     <//>`;
@@ -124,37 +127,37 @@
       title=${isClass ? m.name + ' · ' + TS.model.KIND_LABEL[occ.kind] : occ.title}
       headExtra=${html`<div className="row wrap" style=${{ gap: '8px' }}>
         <span className="mono small muted">${T.fmtDate(occ.start)} · ${T.fmtRange(occ.start, occ.end)}${occ.room ? ' · ' + occ.room : ''}</span>
-        ${occ.cancelled && html`<span className="badge badge-danger">Cancelled</span>`}${occ.moved && html`<span className="badge badge-accent">Moved</span>`}
+        ${occ.cancelled && html`<span className="badge badge-danger">Cancelled</span>`}${occ.moved && html`<span className="badge">Moved</span>`}
       </div>`}
       footer=${isClass ? html`
-        ${hasEx ? html`<button className="btn btn-secondary" onClick=${() => { close(); A.restoreOccurrence(occ.key); }}><${Icon} name="Undo2" />Restore usual time</button>` : html`
-          <button className="btn btn-secondary" onClick=${() => setMode(mode === 'cancel' ? null : 'cancel')}><${Icon} name="CalendarX" />It’s cancelled</button>
-          <button className="btn btn-secondary" onClick=${() => setMode(mode === 'move' ? null : 'move')}><${Icon} name="CalendarClock" />It moved</button>`}`
-        : occ.source === 'block' ? html`<button className="btn btn-danger" onClick=${() => { close(); A.removeBlock(occ.blockId); }}><${Icon} name="Trash2" />Remove</button>`
+        ${hasEx ? html`<button className="btn btn-secondary" onClick=${() => { close(); A.restoreOccurrence(occ.key); }}>Restore usual time</button>` : html`
+          <button className="btn btn-secondary" aria-expanded=${mode === 'cancel'} onClick=${() => setMode(mode === 'cancel' ? null : 'cancel')}>It’s cancelled</button>
+          <button className="btn btn-secondary" aria-expanded=${mode === 'move'} onClick=${() => setMode(mode === 'move' ? null : 'move')}>It moved</button>`}`
+        : occ.source === 'block' ? html`<button className="btn btn-danger" onClick=${() => { close(); A.removeBlock(occ.blockId); }}>Remove</button>`
         : html`<button className="btn btn-secondary" onClick=${() => { close(); TS.go('preferences'); }}>Edit commitments</button>`}>
-      <div className="notice"><${Icon} name="Lock" /><div>${isClass ? 'Classes are fixed. TimeStable never moves them; tell it when the university does.' : 'Fixed commitments are never moved by the planner.'}</div></div>
-      ${occ.note && html`<div className="notice notice-accent"><${Icon} name="Info" /><div>${occ.note}</div></div>`}
-      ${mode === 'cancel' && html`<section className="panel panel-pad stack" style=${{ gap: '10px' }}>
+      <p className="small muted">${isClass ? 'Classes are fixed. TimeStable never moves them; tell it when the university does.' : 'Fixed commitments are never moved by the planner.'}</p>
+      ${occ.note && html`<p>${occ.note}</p>`}
+      ${mode === 'cancel' && html`<section className="sheet-form stack">
         <div className="field"><label className="field-label" htmlFor="oc-note">Note (optional)</label><input id="oc-note" className="input" value=${note} placeholder="e.g. Lecturer ill, recording on Loop" onChange=${(e) => setNote(e.target.value)} /></div>
-        <div><button className="btn btn-primary btn-sm" onClick=${() => { close(); A.cancelOccurrence(occ, note); }}>Mark this one cancelled</button></div>
-        <p className="xs faint">Only ${T.fmtDate(occ.start)} is affected. Work that depended on it gets re-checked.</p>
+        <div><button className="btn btn-primary" onClick=${() => { close(); A.cancelOccurrence(occ, note); }}>Mark this one cancelled</button></div>
+        <p className="small muted">Only ${T.fmtDate(occ.start)} is affected. Work that depended on it gets re-checked.</p>
       </section>`}
-      ${mode === 'move' && html`<section className="panel panel-pad stack" style=${{ gap: '10px' }}>
-        <div className="row wrap"><input className="input" type="date" aria-label="New day" style=${{ width: '170px' }} value=${day} onChange=${(e) => e.target.value && setDay(e.target.value)} />
-          <${TS.TimeInput} label="New start" value=${start} onChange=${setStart} /><span className="faint">–</span><${TS.TimeInput} label="New end" value=${end} onChange=${setEnd} invalid=${newEnd <= newStart} /></div>
+      ${mode === 'move' && html`<section className="sheet-form stack">
+        <div className="when"><input className="input" type="date" aria-label="New day" value=${day} onChange=${(e) => e.target.value && setDay(e.target.value)} />
+          <${TS.TimeInput} label="New start" value=${start} onChange=${setStart} /><span className="when-to">to</span><${TS.TimeInput} label="New end" value=${end} onChange=${setEnd} invalid=${newEnd <= newStart} /></div>
         ${newEnd <= newStart && html`<div className="field-error" role="alert">The end must be after the start.</div>`}
         <div className="field"><label className="field-label" htmlFor="om-note">Note (optional)</label><input id="om-note" className="input" value=${note} placeholder="e.g. Lab swapped with Group B" onChange=${(e) => setNote(e.target.value)} /></div>
-        <div><button className="btn btn-primary btn-sm" disabled=${newEnd <= newStart} onClick=${() => { close(); A.moveOccurrence(occ, newStart, newEnd, note); }}>Save the new time</button></div>
+        <div><button className="btn btn-primary" disabled=${newEnd <= newStart} onClick=${() => { close(); A.moveOccurrence(occ, newStart, newEnd, note); }}>Save the new time</button></div>
       </section>`}
       ${isClass && html`<dl className="kv">
         <dt>Module</dt><dd>${m.code} ${m.name}</dd>
         ${m.lecturer && html`<dt>Lecturer</dt><dd>${m.lecturer}</dd>`}
         <dt>Room</dt><dd>${occ.room || html`<span className="badge badge-warn">TBC</span>`}</dd>
-        <dt>Teaching week</dt><dd className="mono small">Week ${occ.teachingWeek}</dd>
+        <dt>Teaching week</dt><dd>Week ${occ.teachingWeek}</dd>
       </dl>`}
-      ${related.length > 0 && html`<section className="stack-sm"><div className="eyebrow">Work tied to this ${occ.kind}</div>
-        ${related.map((t) => { const ss = st.sessions.filter((x) => x.taskId === t.id && x.status === 'planned'); return html`<div key=${t.id} className="sess" style=${{ gridTemplateColumns: '1fr auto' }}>
-          <span><${Icon} name=${TS.typeIcon(t.type)} size=${14} /> ${t.title}</span>
+      ${related.length > 0 && html`<section className="stack-sm"><h3 className="panel-title">Work tied to this ${occ.kind}</h3>
+        ${related.map((t) => { const ss = st.sessions.filter((x) => x.taskId === t.id && x.status === 'planned'); return html`<div key=${t.id} className="tied">
+          <span>${t.title}</span>
           <span className="mono">${ss.length ? ss.map((x) => T.fmtDate(x.start) + ' ' + T.hm(x.start)).join(', ') : t.status === 'done' ? 'Done' : 'Not placed'}</span></div>`; })}
       </section>`}
     <//>`;
@@ -166,31 +169,27 @@
     const p = st.proposal;
     if (!p) return null;
     const mod = (id) => TS.sel.module(st, id);
-    const counts = { moved: 0, added: 0, removed: 0 };
-    p.diff.changes.forEach((c) => counts[c.type]++);
     const label = { moved: 'Moved', added: 'Added', removed: 'Removed' };
-    return html`<${TS.Sheet} onClose=${() => A.hideProposal()} eyebrow=${html`<${Icon} name="RefreshCw" size=${14} /><span>Proposed change to your plan</span>`} title=${p.reason}
+    const groups = Object.keys(label).map((type) => ({ type, changes: p.diff.changes.filter((c) => c.type === type) })).filter((g) => g.changes.length);
+    return html`<${TS.Sheet} onClose=${() => A.hideProposal()} eyebrow="Proposed change to your plan" title=${p.reason}
       headExtra=${p.detail && html`<p className="small muted">${p.detail}</p>`}
-      footer=${html`<button className="btn btn-primary" onClick=${() => { TS.closeOverlay(); A.acceptProposal(); }}><${Icon} name="Check" />Apply ${TS.plural(p.diff.changes.length, 'change')}</button>
+      footer=${html`<button className="btn btn-primary" onClick=${() => { TS.closeOverlay(); A.acceptProposal(); }}>Apply ${TS.plural(p.diff.changes.length, 'change')}</button>
         <button className="btn btn-secondary" onClick=${() => { TS.closeOverlay(); A.rejectProposal(); }}>Keep my current plan</button>`}>
-      <div className="row wrap" style=${{ gap: '8px' }}>
-        ${counts.moved > 0 && html`<span className="badge badge-accent">${counts.moved} moved</span>`}
-        ${counts.added > 0 && html`<span className="badge badge-ok">${counts.added} added</span>`}
-        ${counts.removed > 0 && html`<span className="badge badge-danger">${counts.removed} removed</span>`}
-        <span className="badge">${p.diff.unchanged} unchanged</span>
-      </div>
+      <p className="diff-sum">${[...groups.map((g) => g.changes.length + ' ' + label[g.type].toLowerCase()), p.diff.unchanged + ' unchanged'].join(', ')}.</p>
       ${p.warning && html`<div className="notice notice-warn"><${Icon} name="TriangleAlert" /><div>${p.warning}</div></div>`}
       <p className="small muted">Classes, shifts and anything you pinned stay where they are${p.plan.report.released.length ? ', except where a pinned session now clashes with a class (marked below)' : ''}. Nothing changes until you apply it.</p>
-      <div className="diff-list">
-        ${p.diff.changes.map((c, i) => { const m = mod(c.moduleId); return html`<div key=${i} className=${'diff ' + c.type}>
-          <span className="tag">${label[c.type]}</span>
-          <div className="stack-sm" style=${{ gap: '3px', minWidth: 0 }}>
-            <div className="row" style=${{ gap: '8px' }}>${m && html`<${TS.Pip} hue=${m.hue} />`}<span className="truncate" style=${{ fontWeight: 600 }}>${c.title}</span></div>
-            <span className="times">${c.type === 'moved' ? html`<s>${T.fmtDate(c.from.start)} ${T.hm(c.from.start)}</s> → ${T.fmtDate(c.to.start)} ${T.fmtRange(c.to.start, c.to.end)}` : c.type === 'added' ? html`${T.fmtDate(c.to.start)} ${T.fmtRange(c.to.start, c.to.end)}` : html`<s>${T.fmtDate(c.from.start)} ${T.fmtRange(c.from.start, c.from.end)}</s>${c.wasPinned ? '' : p.plan.tasks.some((t) => t.id === c.taskId && t.status !== 'done') ? ' · can’t stay at this time' : ' · no longer needed'}`}</span>
-            ${c.wasPinned && html`<span className="xs" style=${{ color: 'var(--warn)' }}>You had pinned this. It clashes with a fixed class now.</span>`}
-          </div></div>`; })}
-        ${(p.unfit || []).map((u) => html`<div key=${u.taskId} className="diff unfit"><span className="tag">Won’t fit</span><div className="stack-sm" style=${{ gap: '3px' }}><span style=${{ fontWeight: 600 }}>${u.title}</span><span className="xs muted">${T.fmtDur(u.minutes)} short before ${T.fmtWhen(u.due)}. ${u.reason.text}</span></div></div>`)}
-      </div>
+      ${groups.map((g) => html`<section key=${g.type}>
+        <h3 className="panel-title">${label[g.type]} <span className="faint">${g.changes.length}</span></h3>
+        <div className="diff-list">${g.changes.map((c, i) => { const m = mod(c.moduleId); return html`<div key=${i} className="diff">
+          <div className="diff-title">${m && html`<${TS.Pip} hue=${m.hue} />`}<span>${c.title}${m && html` <span className="faint">${m.code}</span>`}</span></div>
+          <div className="times">${c.type === 'moved' ? html`<s>${T.fmtDate(c.from.start)} ${T.hm(c.from.start)}</s><span className="to"><${Icon} name="ArrowRight" size=${14} /><span className="sr-only">to</span><b>${T.fmtDate(c.to.start)} ${T.fmtRange(c.to.start, c.to.end)}</b></span>`
+            : c.type === 'added' ? html`<b>${T.fmtDate(c.to.start)} ${T.fmtRange(c.to.start, c.to.end)}</b>`
+            : html`<s>${T.fmtDate(c.from.start)} ${T.fmtRange(c.from.start, c.from.end)}</s>${c.wasPinned ? '' : html`<span>${p.plan.tasks.some((t) => t.id === c.taskId && t.status !== 'done') ? 'Can’t stay at this time' : 'No longer needed'}</span>`}`}</div>
+          ${c.wasPinned && html`<span style=${{ color: 'var(--warn)' }}>You had pinned this. It clashes with a fixed class now.</span>`}
+        </div>`; })}</div></section>`)}
+      ${(p.unfit || []).length > 0 && html`<section>
+        <h3 className="panel-title">Won’t fit <span className="faint">${p.unfit.length}</span></h3>
+        <div className="diff-list">${p.unfit.map((u) => html`<div key=${u.taskId} className="diff"><span className="diff-title">${u.title}</span><span>${T.fmtDur(u.minutes)} short before ${T.fmtWhen(u.due)}. ${u.reason.text}</span></div>`)}</div></section>`}
     <//>`;
   }
 
@@ -212,7 +211,7 @@
       TS.closeOverlay();
       A.addTask({ ...f, due, dependsOn: f.dependsOn ? [f.dependsOn] : [] });
     };
-    return html`<${TS.Dialog} title="Add a task or deadline" sub="It gets split into sessions and placed around your week. You’ll see the changes before they’re applied." onClose=${TS.closeOverlay} icon="ListTodo"
+    return html`<${TS.Dialog} title="Add a task or deadline" sub="It gets split into sessions and placed around your week. You’ll see the changes before they’re applied." onClose=${TS.closeOverlay}
       footer=${html`<button className="btn btn-ghost" onClick=${TS.closeOverlay}>Cancel</button><button className="btn btn-primary" onClick=${submit}>Add and plan it</button>`}>
       <form className="form-grid" onSubmit=${submit}>
         <div className="field span-2"><label className="field-label" htmlFor="at-title">What is it?</label><input id="at-title" className="input" data-autofocus value=${f.title} placeholder="e.g. Problem set 4" onChange=${(e) => set({ title: e.target.value })} /></div>
@@ -239,10 +238,10 @@
     const [note, setNote] = useState('');
     const s = T.at(parseDateInput(d), start), e = T.at(parseDateInput(d), end);
     const bad = e <= s;
-    return html`<${TS.Dialog} title="Mark yourself unavailable" sub="Sessions in this time move elsewhere. Classes aren’t changed; cancel those separately if needed." icon="Ban" onClose=${TS.closeOverlay}
+    return html`<${TS.Dialog} title="Mark yourself unavailable" sub="Sessions in this time move elsewhere. Classes aren’t changed; cancel those separately if needed." onClose=${TS.closeOverlay}
       footer=${html`<button className="btn btn-ghost" onClick=${TS.closeOverlay}>Cancel</button><button className="btn btn-primary" disabled=${bad} onClick=${() => { TS.closeOverlay(); A.addBlock(s, e, note.trim() || 'Unavailable'); }}>Block this time</button>`}>
-      <div className="row wrap"><input className="input" type="date" aria-label="Day" style=${{ width: '170px' }} value=${d} min=${dateInputValue(now)} onChange=${(ev) => ev.target.value && setD(ev.target.value)} />
-        <${TS.TimeInput} label="From" value=${start} onChange=${setStart} /><span className="faint">–</span><${TS.TimeInput} label="Until" value=${end} onChange=${setEnd} invalid=${bad} /></div>
+      <div className="when"><input className="input" type="date" aria-label="Day" value=${d} min=${dateInputValue(now)} onChange=${(ev) => ev.target.value && setD(ev.target.value)} />
+        <${TS.TimeInput} label="From" value=${start} onChange=${setStart} /><span className="when-to">to</span><${TS.TimeInput} label="Until" value=${end} onChange=${setEnd} invalid=${bad} /></div>
       ${bad && html`<div className="field-error">The end must be after the start.</div>`}
       <div className="field"><label className="field-label" htmlFor="ua-note">Reason (only you see this)</label><input id="ua-note" className="input" value=${note} placeholder="e.g. Dentist, travelling home" onChange=${(ev) => setNote(ev.target.value)} /></div>
     <//>`;

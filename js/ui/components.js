@@ -34,13 +34,12 @@
     return ref;
   }
 
-  function Dialog({ title, sub, onClose, children, footer, wide, icon }) {
+  function Dialog({ title, sub, onClose, children, footer, wide }) {
     const ref = useDismiss(onClose);
     return html`
       <div className="overlay" onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
         <div className=${cx('dialog', wide && 'dialog-wide')} role="dialog" aria-modal="true" aria-label=${title} ref=${ref}>
           <div className="dialog-head">
-            ${icon && html`<div className="choice-icon"><${Icon} name=${icon} size=${17} /></div>`}
             <div className="grow"><h2 className="h2">${title}</h2>${sub && html`<p className="small muted">${sub}</p>`}</div>
             <button className="btn btn-ghost btn-icon btn-sm" onClick=${onClose} aria-label="Close" data-skipfocus><${Icon} name="X" /></button>
           </div>
@@ -56,7 +55,7 @@
       <div className="overlay sheet-overlay" onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
         <div className=${cx('sheet', hue != null && 'm')} style=${hue != null ? { '--h': hue } : null} role="dialog" aria-modal="true" aria-label=${title} ref=${ref}>
           <div className="sheet-head">
-            <div className="grow stack-sm" style=${{ gap: '6px' }}>
+            <div className="grow">
               ${eyebrow && html`<div className="row small muted">${eyebrow}</div>`}
               <h2 className="h2">${title}</h2>
               ${headExtra}
@@ -172,8 +171,8 @@
     return html`<a className="brand" href="#today" aria-label=${TS.brand.name + ' home'}><${BrandMark} /><span className="brand-name">${TS.brand.name}</span></a>`;
   }
 
-  function Empty({ icon = 'Inbox', title, children, action }) {
-    return html`<div className="empty"><${Icon} name=${icon} size=${20} className="faint" /><div className="h3">${title}</div><div>${children}</div>${action}</div>`;
+  function Empty({ title, children, action }) {
+    return html`<div className="empty"><div className="h3">${title}</div><div>${children}</div>${action}</div>`;
   }
 
   function DemoFlag({ children = 'Demo data' }) { return html`<span className="demo-flag" title="Sample content for demonstration">${children}</span>`; }

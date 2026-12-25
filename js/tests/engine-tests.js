@@ -280,6 +280,56 @@
   });
   test('Week labels read like the official timetable', () => { eq(M.weeksLabel([2, 3, 4, 5, 6, 7, 9, 10, 11, 12]), 'Weeks 2\u20137, 9\u201312'); eq(M.weeksLabel([12]), 'Week 12'); });
 
+  /* ---------- Semester 2 calendar: reading week and closed days ---------- */
+  const d27 = (m, d, hhmm = '00:00') => T.at(new Date(2027, m - 1, d).getTime(), hhmm);
+  const SEM2 = {
+    label: 'Semester 2', week1Start: d27(1, 11), teachingWeeks: 12,
+    breakWeeks: ['2027-02-22'], closedDays: ['2027-02-01', '2027-03-17', '2027-03-26', '2027-03-29'],
+  };
+  const daily = (weeks) => [0, 1, 2, 3, 4].map((day) => ({ id: 'd' + day, moduleId: 'EEN1022', kind: 'lecture', day, start: '10:00', end: '11:00', weeks }));
+  const sem2State = (extra = {}) => baseState({ semester: SEM2, classes: daily('all'), assessments: [], ...extra });
+  const classesOn = (st, a, b) => M.expandFixed(st, a, b).filter((o) => o.source === 'class').length;
+  test('Semester 2 teaching weeks skip reading week', () => {
+    for (const [m, d, cal, teach] of [[1, 11, 1, 1], [2, 8, 5, 5], [2, 22, 7, null], [3, 1, 8, 7], [4, 5, 13, 12]]) {
+      eq(M.calendarWeek(SEM2, d27(m, d)), cal, 'calendar week of ' + d + '/' + m);
+      eq(M.teachingWeek(SEM2, d27(m, d)), teach, 'teaching week of ' + d + '/' + m);
+    }
+    eq(M.teachingWeek(SEM2, d27(2, 28, '23:00')), null, 'Sunday of reading week');
+    eq(M.teachingWeek(SEM2, d27(4, 12)), 13, 'study period is after teaching');
+  });
+  test('Reading week has no classes, and the last teaching week does', () => {
+    eq(classesOn(sem2State(), d27(2, 22), d27(3, 1)), 0, 'reading week');
+    eq(classesOn(sem2State(), d27(3, 1), d27(3, 8)), 5, 'week after');
+    eq(classesOn(sem2State(), d27(4, 5), d27(4, 12)), 5, 'last week');
+    eq(classesOn(sem2State(), d27(4, 12), d27(4, 19)), 0, 'study period');
+  });
+  test('Closed days have no classes, and the days beside them do', () => {
+    for (const [m, d] of [[2, 1], [3, 17], [3, 26], [3, 29]]) eq(classesOn(sem2State(), d27(m, d), d27(m, d + 1)), 0, d + '/' + m);
+    eq(classesOn(sem2State(), d27(2, 2), d27(2, 3)), 1, '2/2');
+    eq(classesOn(sem2State(), d27(3, 30), d27(3, 31)), 1, '30/3');
+  });
+  test('Odd and even weeks follow the teaching week across reading week', () => {
+    eq(classesOn(sem2State({ classes: daily('odd') }), d27(3, 1), d27(3, 8)), 5, 'teaching week 7 is odd');
+    eq(classesOn(sem2State({ classes: daily('even') }), d27(3, 1), d27(3, 8)), 0, 'and not even');
+  });
+  test('Study is still planned in reading week', () => {
+    const now = d27(2, 22, '08:00');
+    const p = E.buildPlan(sem2State(), now);
+    const inWeek = p.sessions.filter((s) => s.start >= now && s.start < d27(3, 1));
+    ok(inWeek.length > 0, 'no sessions');
+    ok(p.tasks.some((t) => t.id === 'recall:EEN1022:2027-02-22'), 'no weekly recall');
+  });
+  test('Reading week recall carries on from the week before', () => {
+    const topics = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6'];
+    const st = sem2State();
+    st.modules = st.modules.map((m) => ({ ...m, topics }));
+    const title = (now, key) => E.buildPlan(st, now).tasks.find((t) => t.id === 'recall:EEN1022:' + key).title;
+    eq(title(d27(2, 22, '08:00'), '2027-02-22'), title(d27(2, 15, '08:00'), '2027-02-15'));
+  });
+  test('Semester 1 week numbers are unchanged', () => {
+    for (let w = 0; w < 14; w++) eq(M.teachingWeek({ week1Start: O.week1, teachingWeeks: 12 }, T.addDays(O.week1, w * 7 + 2)), w + 1);
+  });
+
   /* ---------- render ---------- */
   const passed = results.filter((r) => r.ok).length;
   const el = document.getElementById('results');

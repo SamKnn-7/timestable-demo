@@ -26,9 +26,21 @@
     personal: { label: 'Personal', icon: 'Coffee' },
   };
 
-  function teachingWeek(sem, t) {
+  /** Weeks counted straight from week 1, reading week included. */
+  function calendarWeek(sem, t) {
     if (!sem) return null;
     return Math.floor(T.daysBetween(sem.week1Start, T.weekStart(t)) / 7) + 1;
+  }
+  /** `sem.breakWeeks` lists the Mondays of non-teaching weeks as 'YYYY-MM-DD' (none in Semester 1). */
+  const isBreakWeek = (sem, t) => !!(sem && sem.breakWeeks && sem.breakWeeks.includes(T.dateKey(T.weekStart(t))));
+  /** `sem.closedDays` lists days without classes as 'YYYY-MM-DD'. */
+  const isClosedDay = (sem, t) => !!(sem && sem.closedDays && sem.closedDays.includes(T.dateKey(t)));
+  /** Teaching week number, or null in a break week. Break weeks are not counted. */
+  function teachingWeek(sem, t) {
+    if (!sem || isBreakWeek(sem, t)) return null;
+    const monday = T.dateKey(T.weekStart(t));
+    const first = T.dateKey(sem.week1Start);
+    return calendarWeek(sem, t) - (sem.breakWeeks || []).filter((b) => b >= first && b < monday).length;
   }
   function weekMatches(weeks, tw) {
     if (!weeks || weeks === 'all' || tw == null) return true;
@@ -62,7 +74,7 @@
     for (let day = lo; day < hi; day = T.addDays(day, 1)) {
       const wd = T.weekday(day);
       const tw = teachingWeek(sem, day);
-      const inTeaching = !sem || (tw >= 1 && tw <= sem.teachingWeeks);
+      const inTeaching = !sem || (tw != null && tw >= 1 && tw <= sem.teachingWeeks && !isClosedDay(sem, day));
       if (inTeaching) {
         for (const c of state.classes || []) {
           if (c.include === false || c.day !== wd || !weekMatches(c.weeks, tw)) continue;
@@ -171,6 +183,8 @@
       const due = T.at(T.addDays(ws, 6), '21:00');
       if (due <= now) continue;
       const tw = teachingWeek(state.semester, ws);
+      // Reading week keeps the topic of the last teaching week.
+      const topicWeek = isBreakWeek(state.semester, ws) ? teachingWeek(state.semester, T.addDays(ws, -7)) : tw;
       for (const m of mods.values()) {
         const f = effortFactor(m);
         const lectures = occ.filter((o) => o.moduleId === m.id && o.kind === 'lecture' && o.start >= ws && o.start < we);
@@ -186,7 +200,7 @@
         const conf = m.confidence != null ? m.confidence : 2;
         const base = conf === 1 ? 60 : conf === 3 ? 25 : 40;
         const topics = m.topics || [];
-        const topic = topics.length ? topics[TS.clamp(Math.floor(((tw || 1) - 1) / 2), 0, topics.length - 1)] : null;
+        const topic = topics.length ? topics[TS.clamp(Math.floor(((topicWeek || 1) - 1) / 2), 0, topics.length - 1)] : null;
         out.push({
           id: 'recall:' + m.id + ':' + T.dateKey(ws), moduleId: m.id, type: 'revision',
           title: topic ? 'Active recall: ' + topic : 'Active recall: lecture notes', estimate: r5(base * (1 + 0.15 * ((m.difficulty || 2) - 2))),
@@ -249,7 +263,7 @@
 
   TS.model = {
     KIND_LABEL, TASK_TYPES, COMMIT_KINDS,
-    teachingWeek, weekMatches, weeksLabel, expandFixed, deriveTasks, syncTasks, effortFactor,
+    calendarWeek, teachingWeek, isBreakWeek, isClosedDay, weekMatches, weeksLabel, expandFixed, deriveTasks, syncTasks, effortFactor,
     contactMinutesPerWeek, independentTargetPerWeek, taskEstimate,
   };
 })();

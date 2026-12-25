@@ -270,6 +270,9 @@
     </div>`;
   }
 
+  /** Labels as they appear on loop.dcu.ie, checked 25 Dec 2026. */
+  TS.LOOP_EXPORT_STEPS = 'In Loop, open Calendar, then “Import or export calendars”, then “Export calendar”. Pick “All events” and “Custom range”, and press Export.';
+
   function UploadPanel() {
     const [err, setErr] = useState(null);
     const [info, setInfo] = useState(null);
@@ -287,6 +290,7 @@
       <div className="field">
         <label className="field-label" htmlFor="upload-file">Timetable file</label>
         <input id="upload-file" className="input" style=${{ height: 'auto', padding: '8px' }} type="file" accept=".ics,.pdf,.png,.jpg,.jpeg,.heic,text/calendar" onChange=${(e) => onFile(e.target.files[0])} />
+        <span className="field-hint"><strong>Deadlines from Loop:</strong> ${TS.LOOP_EXPORT_STEPS} Then choose the .ics file here.</span>
         <span className="field-hint">.ics files are read here in your browser. The sample feed is at <span className="mono">samples/sample-timetable.ics</span>.</span>
       </div>
       ${info && html`<div className="notice notice-warn"><${Icon} name="TriangleAlert" /><div>${info}</div></div>`}

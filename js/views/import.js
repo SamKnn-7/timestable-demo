@@ -52,7 +52,7 @@
       <div className="field">
         <label className="field-label" htmlFor="again-file">Calendar file</label>
         <input id="again-file" className="input" style=${{ height: 'auto', padding: '8px' }} type="file" accept=".ics,text/calendar" onChange=${(e) => onFile(e.target.files[0])} />
-        <span className="field-hint">Export your calendar from Loop again and choose the new .ics file. It’s read here in your browser, and nothing changes until you save.</span>
+        <span className="field-hint">${TS.LOOP_EXPORT_STEPS} Then choose the new .ics file here. It’s read in your browser, and nothing changes until you save.</span>
       </div>
       ${err && html`<div className="notice notice-danger" role="alert"><${Icon} name="CircleX" /><div>${err}</div></div>`}
       ${res && html`

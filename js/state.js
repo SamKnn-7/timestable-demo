@@ -50,6 +50,9 @@
     else if (root.hasAttribute('data-ts-theme')) { root.removeAttribute('data-theme'); root.removeAttribute('data-ts-theme'); }
   }
   applyTheme(store.get().ui.theme);
+  let shownTheme = store.get().ui.theme;
+  // A plan that arrives from the student's account brings its own theme.
+  store.subscribe(() => { const next = store.get().ui.theme; if (next !== shownTheme) { shownTheme = next; applyTheme(next); } });
 
   /* ---------- Selectors ---------- */
   const sel = {

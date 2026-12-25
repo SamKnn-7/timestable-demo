@@ -37,7 +37,7 @@
           <p>You haven’t been charged, and there is nothing to buy. We’re a student project finding out whether a paid plan is worth building.</p>
           <p style=${{ fontWeight: 600 }}>Would you like to hear when paid plans are available?</p>`
         : html`<p>${answer ? 'Thanks. You’d like to hear when paid plans are available.' : 'Thanks. You’d rather not hear about paid plans.'}</p>`}
-        <p className="small muted">${TS.pricing.price ? 'Your answer is saved in this browser only. The team sees it only if you share your test results with them. ' : ''}This app doesn’t ask for your email, so it can’t contact you itself.</p>
+        <p className="small muted">${TS.pricing.price ? 'Your answer is saved in this browser only. The team sees it only if you share your test results with them. ' : ''}${TS.account ? '' : 'This app doesn’t ask for your email, so it can’t contact you itself.'}</p>
       </div>
     <//>`;
   };

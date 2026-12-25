@@ -482,7 +482,7 @@
             const out = off || skipped(a);
             return html`<tr key=${a.id} className=${out ? 'off' : ''}>
               <td><input type="checkbox" checked=${!out} disabled=${off || su.resolutions['kind-' + a.id] === 'skip'} aria-label=${'Include ' + a.title} onChange=${() => toggle('excludedDeadlines', a.id)} /></td>
-              <td>${a.title}</td>
+              <td>${a.title}${a.source === 'file' && a.note && html`<div className="xs" style=${{ color: 'var(--warn)' }}>${a.note}</div>`}</td>
               <td className="time">${T.fmtWhen(a.due)}</td>
               <td>${a.source === 'file' && (a.moduleId === 'MISC' || a.moduleAnswered) ? html`<select className="select" style=${{ width: '170px', height: '32px' }} aria-label=${'Module for ' + a.title} disabled=${out} value=${a.moduleAnswered ? a.moduleId : ''} onChange=${(e) => e.target.value && setModule(a.id, e.target.value)}>
                 <option value="">Choose a module</option>

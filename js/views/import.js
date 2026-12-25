@@ -61,11 +61,13 @@
           ${res.changed.map((c) => html`<${Row} key=${c.id} tag="Changed" tone="moved" title=${c.next.title}>
             ${c.saved.title !== c.next.title && html`<span className="xs muted">Was called “${c.saved.title}”.</span>`}
             <span className="times">${c.saved.due !== c.next.due ? html`<s>${T.fmtWhen(c.saved.due)}</s><br /><b>${T.fmtWhen(c.next.due)}</b>` : T.fmtWhen(c.next.due)}</span>
+            ${c.next.note && html`<span className="xs" style=${{ color: 'var(--warn)' }}>${c.next.note}</span>`}
             <${TS.Seg} label=${'Choice for ' + c.next.title} value=${useNew(c) ? 'new' : 'old'} onChange=${(v) => set(c.id, { old: v === 'old' })} options=${[{ value: 'new', label: 'Use new' }, { value: 'old', label: 'Keep old' }]} />
           <//>`)}
           ${res.added.map((a) => { const m = module(a.moduleId); const off = m && m.include === false; return html`<${Row} key=${a.id} tag="New" tone="added" title=${a.title}>
             <span className="times">${T.fmtWhen(a.due)}${a.moduleId !== 'MISC' ? ' · ' + a.moduleId : ''}</span>
             ${off ? html`<span className="xs muted">You chose not to plan for this module, so it’s only listed on the module page.</span>` : a.ignored ? html`<span className="xs muted">You left this out before.</span>` : a.unsure ? html`<span className="xs muted">The file doesn’t say whether this is a deadline. Add it only if it is.</span>` : null}
+            ${a.note && html`<span className="xs" style=${{ color: 'var(--warn)' }}>${a.note}</span>`}
             <label className="row small" style=${{ gap: '8px' }}><input type="checkbox" checked=${include(a)} onChange=${(e) => set(a.id, { on: e.target.checked })} />Add this deadline<span className="sr-only">: ${a.title}</span></label>
             ${a.moduleId === 'MISC' && include(a) && html`<select className="select" style=${{ maxWidth: '260px', height: '34px' }} aria-label=${'Module for ' + a.title} value=${moduleOf(a)} onChange=${(e) => set(a.id, { module: e.target.value })}>
               <option value="">Choose a module</option>${st.modules.filter((x) => x.id !== 'MISC').map((x) => html`<option key=${x.id} value=${x.id}>${x.code} ${x.name}</option>`)}<option value="MISC">Not for a module</option></select>`}

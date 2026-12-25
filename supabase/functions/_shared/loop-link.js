@@ -112,6 +112,9 @@ export async function fetchCalendar(link, { resolve = (host) => dns.lookup(host,
     if (got.redirect == null) {
       // A cut-off file would look as if deadlines had been removed, so the end has to be there too.
       if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(got.text) || !/END:VCALENDAR\s*$/i.test(got.text)) throw new LinkError('not-calendar');
+      // The database refuses both of these, and one refused calendar must not stop everyone else's refresh.
+      if (got.text.includes('\0')) throw new LinkError('not-calendar');
+      if (Buffer.byteLength(got.text) > l.maxBytes) throw new LinkError('too-big'); // unreadable bytes grow when replaced
       return got.text;
     }
     let next;

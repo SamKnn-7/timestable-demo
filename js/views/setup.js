@@ -173,6 +173,17 @@
     return { origin: 'loop', originDetail: tt.semester.official ? tt.semester.sourceLabel : 'Simulated Loop sample data', semester: tt.semester, modules, classes: tt.classes, assessments, flags };
   }
 
+  /** Keep deadlines already read from a file when a timetable is added, and the other way round. */
+  function useImport(next) {
+    const names = new Map(loop.officialModules().map((m) => [m.code, m.name]));
+    const named = { ...next, modules: next.modules.map((m) => (m.name === m.code && names.has(m.code) ? { ...m, name: names.get(m.code) } : m)) };
+    A.setup((su) => {
+      const imported = TS.ics.combine(su.imported, named);
+      if (su.imported && imported !== named) return { imported, excludedClasses: TS.ics.hasTimetable(named) ? named.classes.filter((c) => c.optional).map((c) => c.id) : su.excludedClasses };
+      return { imported, resolutions: {}, excludedModules: [], excludedDeadlines: [], excludedClasses: named.classes.filter((c) => c.optional).map((c) => c.id) };
+    });
+  }
+
   function LoopPanel() {
     const su = TS.useStore((s) => s.setup);
     const [log, setLog] = useState([]);
@@ -200,7 +211,7 @@
         const unread = pages.filter((p) => p.status !== 'read').length;
         upsert('pages', { state: unread ? 'warn' : 'done', meta: (mods.length - unread) + ' of ' + mods.length + ' fully read' });
         const imported = buildFromLoop(mods, tt, pages);
-        A.setup({ imported, resolutions: {}, excludedModules: [], excludedClasses: imported.classes.filter((c) => c.optional).map((c) => c.id) });
+        useImport(imported);
         TS.toast('Imported ' + TS.plural(mods.length, 'module') + ' from Loop (simulated).', { tone: 'ok' });
       } catch (e) {
         setLog((l) => l.map((x) => (x.state === 'run' ? { ...x, state: 'fail' } : x)));
@@ -228,7 +239,7 @@
   function applyIcs(text, detail) {
     const events = TS.ics.readCalendar(text);
     const imp = TS.ics.toImport(events, Date.now(), { semester: knownSemester() });
-    A.setup({ imported: { origin: 'ics', originDetail: detail, semester: imp.semester, modules: imp.modules, classes: imp.classes, assessments: imp.assessments, flags: imp.assessments.length ? imp.flags : [...imp.flags, { type: 'info', id: 'no-deadlines', message: 'This file has classes but no deadlines. Add deadlines in Tasks after setup.' }], eventCount: imp.eventCount }, resolutions: {}, excludedModules: [], excludedClasses: [] });
+    useImport({ origin: 'ics', originDetail: detail, semester: imp.semester, modules: imp.modules, classes: imp.classes, assessments: imp.assessments, flags: imp.assessments.length ? imp.flags : [...imp.flags, { type: 'info', id: 'no-deadlines', message: 'This file has classes but no deadlines. Add deadlines in Tasks after setup.' }], eventCount: imp.eventCount });
     TS.toast('Read ' + TS.plural(imp.eventCount, 'event') + ': ' + TS.plural(imp.classes.length, 'weekly class', 'weekly classes') + ' and ' + TS.plural(imp.assessments.length, 'deadline') + '.', { tone: 'ok' });
   }
 
@@ -302,7 +313,7 @@
     const use = () => {
       const mods = new Map();
       for (const r of rows) if (!mods.has(r.code)) mods.set(r.code, { code: r.code, name: r.name.trim() || r.code, ects: 5, lecturer: null, hue: null, pageStatus: 'none' });
-      A.setup({ imported: { origin: 'manual', originDetail: 'Entered by hand', semester: knownSemester() || { label: 'Semester', week1Start: T.addDays(T.weekStart(Date.now()), -8 * 7), teachingWeeks: 12 }, modules: [...mods.values()], classes: rows.map((r) => ({ id: r.id, module: r.code, kind: r.kind, day: +r.day, start: r.start, end: r.end, room: r.room || null, weeks: 'all' })), assessments: [], flags: [{ type: 'info', id: 'no-deadlines', message: 'Manual entry has no deadlines yet. Add them in Tasks after setup.' }] }, resolutions: {}, excludedModules: [], excludedClasses: [] });
+      useImport({ origin: 'manual', originDetail: 'Entered by hand', semester: knownSemester() || { label: 'Semester', week1Start: T.addDays(T.weekStart(Date.now()), -8 * 7), teachingWeeks: 12 }, modules: [...mods.values()], classes: rows.map((r) => ({ id: r.id, module: r.code, kind: r.kind, day: +r.day, start: r.start, end: r.end, room: r.room || null, weeks: 'all' })), assessments: [], flags: [{ type: 'info', id: 'no-deadlines', message: 'Manual entry has no deadlines yet. Add them in Tasks after setup.' }] });
       TS.toast('Using ' + TS.plural(rows.length, 'class', 'classes') + '.', { tone: 'ok' });
     };
     return html`<div className="connect">
@@ -348,7 +359,7 @@
       ${su.source === 'feed' && html`<${FeedPanel} />`}
       ${su.source === 'upload' && html`<${UploadPanel} />`}
       ${su.source === 'manual' && html`<${ManualPanel} />`}
-      ${imp && imp.origin !== 'loop' && su.source !== 'manual' && su.source !== 'feed' && su.source !== 'upload' && null}
+      ${imp && !TS.ics.hasTimetable(imp) && html`<div className="notice notice-warn"><${Icon} name="TriangleAlert" /><div><strong>Your deadlines are in, but there are no classes yet.</strong> ${loop.hasDemoData(su.programmeId, su.year) && loopOk ? 'Choose DCU Loop above to add the timetable for your course.' : 'Add your timetable from another file or by hand.'} Your deadlines are kept.</div></div>`}
     <//>`;
   }
 
@@ -359,25 +370,32 @@
     const [editing, setEditing] = useState(null);
     const [acks, setAcks] = useState({});
     if (!imp) return html`<${Frame} step="review" onBack=${() => A.setupGo('source')} nextDisabled=${true}><${TS.Empty} title="Nothing imported yet">Go back and connect or import a timetable.<//><//>`;
-    const choiceFlags = imp.classes.filter((c) => c.flag && c.flag.type === 'choice').map((c) => ({ ...c.flag, classId: c.id, module: c.module }));
+    const choiceFlags = [...imp.classes.filter((c) => c.flag && c.flag.type === 'choice').map((c) => ({ ...c.flag, classId: c.id, module: c.module })), ...TS.ics.questions(imp, Date.now())];
     const infoFlags = [...imp.classes.filter((c) => c.flag && c.flag.type === 'info').map((c) => c.flag), ...imp.flags];
-    const unresolved = choiceFlags.filter((f) => !su.resolutions[f.id]).length;
+    const excludedDeadlines = su.excludedDeadlines || [];
+    const deadlines = imp.assessments.filter((a) => a.due && a.due > Date.now() && a.status !== 'submitted').sort((a, b) => a.due - b.due);
+    const skipped = (a) => excludedDeadlines.includes(a.id) || su.resolutions['kind-' + a.id] === 'skip';
+    const needsModule = (a) => a.source === 'file' && a.moduleId === 'MISC' && !a.moduleAnswered && !skipped(a);
+    const unresolved = choiceFlags.filter((f) => !su.resolutions[f.id]).length + deadlines.filter(needsModule).length;
     const totalChecks = choiceFlags.length + infoFlags.length;
-    const done = choiceFlags.length - unresolved + infoFlags.filter((f) => acks[f.id]).length;
+    const done = choiceFlags.filter((f) => su.resolutions[f.id]).length + infoFlags.filter((f) => acks[f.id]).length;
     const sem = imp.semester;
     const tw = TS.model.teachingWeek(sem, Date.now());
     const week = TS.model.weekInfo(sem, Date.now());
     const weekText = week.isBreak ? 'in reading week' : week.isBefore ? 'before teaching starts on ' + T.fmtDayMonth(sem.week1Start) : 'in teaching week ' + tw + ' of ' + sem.teachingWeeks;
     const updClass = (id, patch) => A.setup((d) => ({ imported: { ...d.imported, classes: d.imported.classes.map((c) => (c.id === id ? { ...c, ...patch, userEdited: true } : c)) } }));
     const updAssess = (id, patch) => A.setup((d) => ({ imported: { ...d.imported, assessments: d.imported.assessments.map((a) => (a.id === id ? { ...a, ...patch } : a)) } }));
-    const toggle = (key, id) => A.setup((d) => ({ [key]: d[key].includes(id) ? d[key].filter((x) => x !== id) : [...d[key], id] }));
-    const deadlines = imp.assessments.filter((a) => a.due && a.due > Date.now() && a.status !== 'submitted');
+    const toggle = (key, id) => A.setup((d) => ({ [key]: (d[key] || []).includes(id) ? d[key].filter((x) => x !== id) : [...(d[key] || []), id] }));
+    const moduleChoices = new Map([...imp.modules.filter((m) => m.code !== 'MISC'), ...(su.universityId === 'dcu' && loop.isOfficial(su.programmeId, su.year) ? loop.officialModules() : [])].map((m) => [m.code, m.name]));
+    const setModule = (id, code) => A.setup((d) => ({ imported: { ...d.imported,
+      modules: code === 'MISC' || d.imported.modules.some((m) => m.code === code) ? d.imported.modules : [...d.imported.modules, { code, name: moduleChoices.get(code) || code, ects: 5, lecturer: null, hue: null, pageStatus: 'none' }],
+      assessments: d.imported.assessments.map((a) => (a.id === id ? { ...a, moduleId: code, moduleAnswered: true } : a)) } }));
     const resIcon = { read: ['CircleCheck', 'ok'], partial: ['TriangleAlert', 'warn'], 'needs-auth': ['Lock', 'warn'] };
 
     return html`<${Frame} step="review" onBack=${() => A.setupGo('source')} onNext=${() => A.setupGo('routine')} nextDisabled=${unresolved > 0}
-      note=${unresolved ? TS.plural(unresolved, 'choice') + ' still needed above' : 'Looks right? You can edit any of this later.'}>
+      note=${unresolved ? TS.plural(unresolved, 'choice') + ' still needed' : 'Looks right? You can edit any of this later.'}>
       <${Head} title="Check your imported timetable">Nothing is saved until you finish setup. Fix anything wrong and answer the questions below.<//>
-      <p className="summary-line"><b>${TS.plural(imp.modules.length, 'module')}</b>, <b>${TS.plural(imp.classes.length, 'class', 'classes')}</b> and <b>${TS.plural(deadlines.length, 'upcoming deadline')}</b>, ${weekText}${imp.origin === 'loop' || sem.dated ? '' : ' (assumed)'}.</p>
+      <p className="summary-line"><b>${TS.plural(imp.modules.length, 'module')}</b>, <b>${TS.plural(imp.classes.length, 'class', 'classes')}</b> and <b>${TS.plural(deadlines.filter((a) => !skipped(a)).length, 'upcoming deadline')}</b>, ${weekText}${imp.origin === 'loop' || sem.dated ? '' : ' (assumed)'}.</p>
       ${sem.official && html`<div className="notice notice-ok"><${Icon} name="BadgeCheck" /><div><strong>Published DCU timetable.</strong> ${sem.sourceLabel || TS.dcuEce2.sourceLabel}. ${sem.replay ? 'Teaching has finished, so this demo replays Week 9 to show a normal week.' : 'Check MyTimetable for any changes since then.'}</div></div>`}
       ${sem.dated && html`<div className="notice"><${Icon} name="CalendarDays" /><div><strong>${sem.label} dates are filled in.</strong> Week 1 starts on ${T.fmtDate(sem.week1Start)}. ${TS.dcuCalendar.sourceLabel}.</div></div>`}
       ${imp.origin !== 'loop' && !sem.dated && html`<div className="field" style=${{ maxWidth: '360px' }}>
@@ -411,7 +429,8 @@
         ${imp.modules.map((m, mi) => {
           const off = su.excludedModules.includes(m.code);
           const cls = imp.classes.filter((c) => c.module === m.code).sort((a, b) => a.day - b.day || T.toMin(a.start) - T.toMin(b.start));
-          const ass = imp.assessments.filter((a) => a.moduleId === m.code);
+          const ass = imp.assessments.filter((a) => a.moduleId === m.code && !deadlines.includes(a));
+          if (m.code === 'MISC' && !cls.length && !ass.length) return null;
           const hue = m.hue != null ? m.hue : [28, 205, 250, 85, 150, 345][mi % 6];
           return html`<div key=${m.code} className=${cx('modgroup m', off && 'excluded')} style=${{ '--h': hue }}>
             <div className="modgroup-head">
@@ -419,7 +438,7 @@
               <span className="xs faint">${m.ects ? m.ects + ' ECTS' : 'Credits not confirmed'}${m.lecturer ? ' · ' + m.lecturer : ''}</span>
               <${TS.Switch} id=${'inc-' + m.code} checked=${!off} onChange=${() => toggle('excludedModules', m.code)} label=${html`<span className="sr-only">Include ${m.code}</span>`} />
             </div>
-            <div className="table-scroll"><table className="imp-table">
+            ${cls.length > 0 && html`<div className="table-scroll"><table className="imp-table">
               <thead><tr><th style=${{ width: '28px' }}><span className="sr-only">Include</span></th><th>Type</th><th>Day</th><th>Time</th><th>Room</th><th>Weeks</th><th><span className="sr-only">Edit</span></th></tr></thead>
               <tbody>${cls.map((c) => {
                 const ex = su.excludedClasses.includes(c.id);
@@ -439,8 +458,8 @@
                   <td style=${{ textAlign: 'right' }}><button className="btn btn-ghost btn-icon btn-sm" aria-label=${'Edit ' + m.code + ' ' + c.kind} onClick=${() => setEditing(c.id)}><${Icon} name="Pencil" size=${14} /></button></td>
                 </tr>`;
               })}</tbody>
-            </table></div>
-            ${ass.length > 0 && html`<div className="imp-sub"><div className="imp-sub-title">Assessments</div>
+            </table></div>`}
+            ${ass.length > 0 && html`<div className="imp-sub"><div className="imp-sub-title">${deadlines.some((a) => a.moduleId === m.code) ? 'Other assessments' : 'Assessments'}</div>
               ${ass.map((a) => html`<div key=${a.id} className="row-between small"><span className="truncate">${a.title}</span>
                 <span className="row" style=${{ gap: '8px', flex: 'none' }}>
                   <span className="mono xs muted">${a.status === 'submitted' ? 'Submitted' : a.week && a.due <= Date.now() ? 'Week ' + a.week + ', passed' : a.due ? T.fmtWhen(a.due) : a.undated ? 'Not published' : a.kind === 'lab-report' ? 'After each lab' : 'Date TBC'}</span>
@@ -453,6 +472,26 @@
           </div>`;
         })}
       </section>
+
+      ${deadlines.length > 0 && html`<section className="stack" aria-label="Deadlines">
+        <div className="section-title"><h2 className="h3">Deadlines</h2><span className="small faint">Untick anything you don’t need to plan for</span></div>
+        <div className="modgroup"><div className="table-scroll"><table className="imp-table">
+          <thead><tr><th style=${{ width: '28px' }}><span className="sr-only">Include</span></th><th>Deadline</th><th>Due</th><th>Module</th><th>Weight</th></tr></thead>
+          <tbody>${deadlines.map((a) => {
+            const off = su.excludedModules.includes(a.moduleId);
+            const out = off || skipped(a);
+            return html`<tr key=${a.id} className=${out ? 'off' : ''}>
+              <td><input type="checkbox" checked=${!out} disabled=${off || su.resolutions['kind-' + a.id] === 'skip'} aria-label=${'Include ' + a.title} onChange=${() => toggle('excludedDeadlines', a.id)} /></td>
+              <td>${a.title}</td>
+              <td className="time">${T.fmtWhen(a.due)}</td>
+              <td>${a.source === 'file' && (a.moduleId === 'MISC' || a.moduleAnswered) ? html`<select className="select" style=${{ width: '170px', height: '32px' }} aria-label=${'Module for ' + a.title} disabled=${out} value=${a.moduleAnswered ? a.moduleId : ''} onChange=${(e) => e.target.value && setModule(a.id, e.target.value)}>
+                <option value="">Choose a module</option>
+                ${[...moduleChoices].map(([code, name]) => html`<option key=${code} value=${code}>${code}${name !== code ? ' ' + name : ''}</option>`)}
+                <option value="MISC">Not for a module</option></select>` : html`<span className="mono">${a.moduleId}</span>`}</td>
+              <td>${a.weight != null ? a.weight + '%' : html`<span className="faint">Unknown</span>`}</td>
+            </tr>`; })}</tbody>
+        </table></div></div>
+      </section>`}
     <//>`;
   }
 
@@ -557,8 +596,8 @@
   /* ---------------- Step 6: priorities ---------------- */
   function StepPriorities() {
     const su = TS.useStore((s) => s.setup);
-    const imp = su.imported;
-    if (!imp) return null;
+    if (!su.imported) return null;
+    const imp = TS.ics.settle(su.imported, su);
     const mods = imp.modules.filter((m) => !su.excludedModules.includes(m.code));
     const rate = (code, patch) => A.setup((d) => ({ ratings: { ...d.ratings, [code]: { difficulty: 2, confidence: 2, ...(d.ratings[code] || {}), ...patch } } }));
     const fakeState = { classes: imp.classes.filter((c) => !su.excludedClasses.includes(c.id)).map((c) => {

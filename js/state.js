@@ -10,7 +10,7 @@
     step: 'welcome',
     name: '', universityId: 'dcu', programmeId: 'ece', year: 2,
     source: 'loop',
-    imported: null, resolutions: {}, excludedModules: [], excludedClasses: [],
+    imported: null, resolutions: {}, excludedModules: [], excludedClasses: [], excludedDeadlines: [],
     prefs: { ...TS.engine.DEFAULT_PREFS },
     commitments: [],
     ratings: {},
@@ -106,8 +106,8 @@
     finishSetup() {
       const s = store.get();
       const su = s.setup;
-      const imp = su.imported;
-      if (!imp) throw new Error('Nothing imported yet.');
+      if (!su.imported) throw new Error('Nothing imported yet.');
+      const imp = TS.ics.settle(su.imported, su);
       const prog = TS.loopDemo.programmes.find((p) => p.id === su.programmeId);
       const uni = TS.loopDemo.universities.find((u) => u.id === su.universityId);
       const used = new Set();

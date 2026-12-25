@@ -54,7 +54,7 @@
     const ref = useDismiss(onClose);
     return html`
       <div className="overlay sheet-overlay" onMouseDown=${(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <aside className=${cx('sheet', hue != null && 'm')} style=${hue != null ? { '--h': hue } : null} role="dialog" aria-modal="true" aria-label=${title} ref=${ref}>
+        <div className=${cx('sheet', hue != null && 'm')} style=${hue != null ? { '--h': hue } : null} role="dialog" aria-modal="true" aria-label=${title} ref=${ref}>
           <div className="sheet-head">
             <div className="grow stack-sm" style=${{ gap: '6px' }}>
               ${eyebrow && html`<div className="row small muted">${eyebrow}</div>`}
@@ -63,9 +63,9 @@
             </div>
             <button className="btn btn-ghost btn-icon btn-sm" onClick=${onClose} aria-label="Close" data-skipfocus><${Icon} name="X" /></button>
           </div>
-          <div className="sheet-body">${children}</div>
+          <div className="sheet-body" tabIndex="0">${children}</div>
           ${footer && html`<div className="sheet-foot">${footer}</div>`}
-        </aside>
+        </div>
       </div>`;
   }
 
@@ -137,21 +137,29 @@
     useEffect(() => {
       if (!open) return;
       const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-      const key = (e) => { if (e.key === 'Escape') setOpen(false); };
       document.addEventListener('mousedown', close);
-      document.addEventListener('keydown', key);
       const first = ref.current && ref.current.querySelector('.menu button');
       if (first) first.focus();
-      return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', key); };
+      return () => document.removeEventListener('mousedown', close);
     }, [open]);
-    return html`<div className="menu-wrap" ref=${ref}>
+    // Closing hands focus back to the button, so the keyboard doesn't lose its place.
+    const shut = () => { setOpen(false); const b = ref.current && ref.current.querySelector('button'); if (b) b.focus(); };
+    const onKey = (e) => {
+      if (!open) return;
+      const list = [...ref.current.querySelectorAll('.menu button')];
+      const to = { ArrowDown: list.indexOf(document.activeElement) + 1, ArrowUp: list.indexOf(document.activeElement) - 1, Home: 0, End: list.length - 1 }[e.key];
+      if (to != null) { e.preventDefault(); list[(to + list.length) % list.length].focus(); }
+      else if (e.key === 'Escape') { e.stopPropagation(); shut(); }
+      else if (e.key === 'Tab') setOpen(false);
+    };
+    return html`<div className="menu-wrap" ref=${ref} onKeyDown=${onKey}>
       <button type="button" className=${buttonClass} aria-haspopup="menu" aria-expanded=${open} aria-label=${label} onClick=${() => setOpen(!open)}>
         <${Icon} name=${icon} />${text && html`<span>${text}</span>`}
       </button>
       ${open && html`<div className="menu" role="menu" style=${align === 'right' ? { right: 0, top: 'calc(100% + 6px)' } : { left: 0, top: 'calc(100% + 6px)' }}>
         ${items.map((it, i) => it.section
           ? html`<div key=${i} className="menu-label">${it.section}</div>`
-          : html`<button key=${i} role="menuitem" type="button" onClick=${() => { setOpen(false); it.run(); }}>${it.icon && html`<${Icon} name=${it.icon} />`}<span>${it.label}</span></button>`)}
+          : html`<button key=${i} role="menuitem" type="button" tabIndex="-1" onClick=${() => { shut(); it.run(); }}>${it.icon && html`<${Icon} name=${it.icon} />`}<span>${it.label}</span></button>`)}
       </div>`}
     </div>`;
   }

@@ -62,8 +62,8 @@
       const m = o.moduleId ? TS.sel.module(st, o.moduleId) : null;
       const label = o.source === 'class' ? m.code + ' ' + TS.model.KIND_LABEL[o.kind] : o.title;
       return html`<button type="button" className=${cx('ev', o.source === 'class' ? 'm ev-class' : o.source === 'block' ? 'ev-block' : 'ev-personal', o.cancelled && 'ev-cancelled', compact && 'compact')} style=${{ ...style, '--h': m ? m.hue : null }}
-        onClick=${() => TS.openOverlay('occurrence', { occKey: o.key, from: T.dayStart(o.start) })} aria-label=${label + ', ' + T.fmtRange(o.start, o.end) + (o.cancelled ? ', cancelled' : '')}>
-        <span className="ev-title"><${Icon} name=${TS.kindIcon(o)} size=${11} /><span>${label}</span>${o.moved && html`<${Icon} name="RefreshCw" size=${10} />`}</span>
+        onClick=${() => TS.openOverlay('occurrence', { occKey: o.key, from: T.dayStart(o.start) })} aria-label=${label + ' ' + T.fmtRange(o.start, o.end) + (o.room ? ' · ' + o.room : '') + (o.cancelled ? ', cancelled' : '')}>
+        <span className="ev-title"><${Icon} name=${TS.kindIcon(o)} size=${11} /><span>${label}</span>${o.moved && html`<${Icon} name="RefreshCw" size=${10} />`}</span>${' '}
         <span className="ev-meta">${T.fmtRange(o.start, o.end)}${!compact && o.room ? ' · ' + o.room : ''}</span>
       </button>`;
     }
@@ -74,8 +74,8 @@
     return html`<button type="button" className=${cx('ev m ev-study', draggable && 'draggable', s.status === 'done' && 'ev-done', s.status === 'missed' && 'ev-missed', compact && 'compact', dragging && 'dragging')}
       style=${{ ...style, '--h': m ? m.hue : 260 }} onPointerDown=${draggable ? (e) => onPointerDown(e, s, top) : null}
       onClick=${(e) => { if (e.detail === 0 || !draggable) TS.openOverlay('session', { id: s.id }); }}
-      aria-label=${s.title + ', ' + T.fmtRange(s.start, s.end) + (s.status !== 'planned' ? ', ' + s.status : '') + (warn.length ? ', ' + warn[0] : '')}>
-      <span className="ev-title">${s.status === 'done' ? html`<${Icon} name="Check" size=${11} />` : s.pinned ? html`<${Icon} name="Pin" size=${11} />` : html`<span className="pip" style=${{ width: '7px', height: '7px' }}></span>`}<span>${s.title}</span>${warn.length > 0 && html`<${Icon} name="TriangleAlert" size=${11} className="flag-ic" />`}</span>
+      aria-label=${s.title + ' ' + (compact ? T.fmtDur(mins) + ', ' : '') + T.fmtRange(s.start, s.end) + (m ? ' · ' + m.code : '') + (s.status !== 'planned' ? ', ' + s.status : '') + (warn.length ? ', ' + warn[0] : '')}>
+      <span className="ev-title">${s.status === 'done' ? html`<${Icon} name="Check" size=${11} />` : s.pinned ? html`<${Icon} name="Pin" size=${11} />` : html`<span className="pip" style=${{ width: '7px', height: '7px' }}></span>`}<span>${s.title}</span>${warn.length > 0 && html`<${Icon} name="TriangleAlert" size=${11} className="flag-ic" />`}</span>${' '}
       <span className="ev-meta">${compact ? T.fmtDur(mins) : T.fmtRange(s.start, s.end) + ' · ' + (m ? m.code : '')}</span>
     </button>`;
   }
@@ -224,7 +224,7 @@
                 ${winBot < colH && html`<div className="outside" style=${{ top: winBot + 'px', bottom: 0 }}></div>`}
                 ${isToday && html`<div className="past-shade" style=${{ height: Math.max(0, ((T.minOfDay(now) - H0 * 60) / 60) * HOUR_H) + 'px' }}></div>`}
                 ${items.map((it) => html`<${EventBlock} key=${it.id} it=${it} st=${st} H0=${H0} onPointerDown=${onPointerDown} dragging=${drag && drag.id === it.id} />`)}
-                ${isToday && html`<div className="now-line" style=${{ top: ((T.minOfDay(now) - H0 * 60) / 60) * HOUR_H + 'px' }} aria-label=${'Now ' + T.hm(now)}></div>`}
+                ${isToday && html`<div className="now-line" role="img" style=${{ top: ((T.minOfDay(now) - H0 * 60) / 60) * HOUR_H + 'px' }} aria-label=${'Now ' + T.hm(now)}></div>`}
                 ${drag && drag.ci === ci && html`<div className=${cx('ev-ghost', !drag.check.ok && 'invalid')} style=${{ top: ((drag.min - H0 * 60) / 60) * HOUR_H + 'px', height: (((TS.sel.session(st, drag.id).end - TS.sel.session(st, drag.id).start) / T.MIN) / 60) * HOUR_H - 2 + 'px' }}>
                   ${T.hm(drag.start)}${drag.check.ok ? '' : ' · clash'}${drag.check.ok && drag.check.warnings.length ? ' · ' + drag.check.warnings[0] : ''}</div>`}
               </div>`;

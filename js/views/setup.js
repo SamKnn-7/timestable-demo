@@ -347,10 +347,21 @@
       { id: 'manual', icon: 'Pencil', title: 'Enter by hand', desc: 'Add each class yourself. Fine for a small timetable.' },
     ];
     const imp = su.imported;
+    // Radio buttons are one Tab stop; the arrow keys move between them.
+    const open = choices.filter((c) => !c.disabled);
+    const stop = open.some((c) => c.id === su.source) ? su.source : open[0].id;
+    const onArrow = (e) => {
+      const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (!by) return;
+      e.preventDefault();
+      const next = open[(open.findIndex((c) => c.id === stop) + by + open.length) % open.length];
+      A.setup({ source: next.id });
+      e.currentTarget.querySelector('[data-source="' + next.id + '"]').focus();
+    };
     return html`<${Frame} step="source" onBack=${() => A.setupGo('uni')} onNext=${() => A.setupGo('review')} nextDisabled=${!imp} note=${imp ? 'Ready: ' + TS.plural(imp.modules.length, 'module') + ', ' + imp.classes.length + ' classes' : 'Import a timetable to continue'}>
       <${Head} title="Import your timetable">Pick one source. You check everything on the next screen before it’s saved.<//>
-      <div className="choice-grid" role="radiogroup" aria-label="Timetable source">
-        ${choices.map((c) => html`<button key=${c.id} type="button" role="radio" className="choice" aria-checked=${su.source === c.id} disabled=${c.disabled}
+      <div className="choice-grid" role="radiogroup" aria-label="Timetable source" onKeyDown=${onArrow}>
+        ${choices.map((c) => html`<button key=${c.id} type="button" role="radio" className="choice" data-source=${c.id} tabIndex=${c.id === stop ? 0 : -1} aria-checked=${su.source === c.id} disabled=${c.disabled}
           style=${c.disabled ? { opacity: 0.5, cursor: 'not-allowed' } : null} onClick=${() => !c.disabled && A.setup({ source: c.id })}>
           <span className="choice-icon"><${Icon} name=${c.icon} size=${17} /></span>
           <span><span className="choice-title">${c.title}${c.badge && html`<span className="badge badge-warn">${c.badge}</span>`}</span>

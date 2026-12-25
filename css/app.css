@@ -930,6 +930,20 @@ main:focus { outline: none; }
   .plan-day .bars { height: 72px; }
 }
 
+/* Phone tap targets for the remaining compact controls */
+.task-check { position: relative; }
+.task-check::before { content: ""; position: absolute; inset: -12px; }
+@media (max-width: 720px) {
+  .brand { min-height: 44px; }
+  main a.small { display: inline-flex; align-items: center; min-height: 44px; background: none; }
+  .input, .select { height: 48px !important; }
+  .tbl .input { height: 44px !important; }
+  .sess, .legend-row { min-height: 44px; }
+}
+
+.filter-sep { width: 1px; height: 24px; margin: 0 4px; background: var(--line-2); }
+@media (max-width: 720px) { .filter-sep { display: none; } }
+
 /* Phones: show the whole title, and give module tables and task due dates room */
 .only-phone { display: none; }
 @media (max-width: 720px) {
@@ -957,20 +971,6 @@ main:focus { outline: none; }
   .tbl-assess td:nth-child(3)::before { content: "Weight %"; color: var(--text-3); }
   .tbl-assess td:nth-child(4) { grid-column: 2; grid-row: 2 / 4; }
 }
-
-/* Phone tap targets for the remaining compact controls */
-.task-check { position: relative; }
-.task-check::before { content: ""; position: absolute; inset: -12px; }
-@media (max-width: 720px) {
-  .brand { min-height: 44px; }
-  main a.small { display: inline-flex; align-items: center; min-height: 44px; background: none; }
-  .input, .select { height: 48px !important; }
-  .tbl .input { height: 44px !important; }
-  .sess, .legend-row { min-height: 44px; }
-}
-
-.filter-sep { width: 1px; height: 24px; margin: 0 4px; background: var(--line-2); }
-@media (max-width: 720px) { .filter-sep { display: none; } }
 
 /* Opening headline: the three questions are highlighted like timetable cells */
 .welcome-title { font-size: clamp(32px, 3.4vw, 50px); line-height: 1.16; }

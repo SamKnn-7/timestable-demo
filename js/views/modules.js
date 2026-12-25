@@ -120,12 +120,12 @@
       <div className="mod-layout">
         <div className="stack" style=${{ gap: '28px' }}>
           <section className="mod-section"><h2 className="h3">Weekly classes</h2>
-            <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Type</th><th>Day</th><th>Time</th><th>Room</th><th>Runs</th></tr></thead>
+            <div className="tbl-wrap"><table className="tbl tbl-classes"><thead><tr><th>Type</th><th>Day</th><th>Time</th><th>Room</th><th>Runs</th></tr></thead>
               <tbody>${classes.map((c) => html`<tr key=${c.id} style=${{ opacity: c.include === false ? 0.5 : 1 }}><td>${TS.model.KIND_LABEL[c.kind]}</td><td>${T.DOW_LONG[c.day]}</td><td className="mono">${c.start}–${c.end}</td><td>${c.room || html`<span className="badge badge-warn">TBC</span>`}</td><td className="small muted">${TS.model.weeksLabel(c.weeks)}</td></tr>`)}</tbody></table></div>
           </section>
           <section className="mod-section"><div className="section-title"><h2 className="h3">Assessments</h2><span className="small faint">${weightKnown ? weightKnown + '% of weighting known' : 'Weighting unknown'}</span></div>
             ${assessments.length === 0 ? html`<${TS.Empty} icon="FileText" title="No assessments found" action=${html`<button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('addTask', { moduleId: m.id })}>Add a deadline</button>`}>${incomplete ? 'The module page couldn’t be fully read, so deadlines may be missing.' : 'Add deadlines as they’re announced.'}<//>` : html`
-            <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Assessment</th><th>Due</th><th>Weight</th><th>Status</th></tr></thead>
+            <div className="tbl-wrap"><table className="tbl tbl-assess"><thead><tr><th>Assessment</th><th>Due</th><th>Weight</th><th>Status</th></tr></thead>
               <tbody>${assessments.map((a) => html`<tr key=${a.id}><td><span style=${{ fontWeight: 560 }}>${a.title}</span>${a.notInLoop && html`<div className="xs muted">No longer in Loop</div>`}${a.note && html`<div className="xs faint">${a.note}</div>`}</td>
                 <td className="mono">${a.week && a.due <= now ? html`<span className="faint">Week ${a.week}</span>` : a.due ? T.fmtWhen(a.due, now) : html`<span className="faint">${a.kind === 'lab-report' && !a.undated ? 'After each lab' : 'Not published'}</span>`}</td>
                 <td><input className="input mono" style=${{ width: '70px', height: '30px', fontSize: '12px' }} aria-label=${'Weight of ' + a.title} inputMode="numeric" placeholder="?" value=${a.weight != null ? a.weight : ''} onChange=${(e) => { const v = e.target.value.replace(/[^\d.]/g, ''); A.updateAssessment(a.id, { weight: v === '' ? null : Math.min(100, +v) }); }} /></td>

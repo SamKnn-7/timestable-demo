@@ -644,7 +644,7 @@ img { max-width: 100%; }
 .tbl th { text-align: left; font-size: var(--t-xs); color: var(--text-3); font-weight: 600; padding: 0 12px 8px; white-space: nowrap; }
 .tbl td { padding: 12px; border-top: 1px solid var(--line); vertical-align: middle; }
 .tbl td.mono { font-size: var(--t-xs); white-space: nowrap; }
-.tbl-wrap { border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface); padding-top: 12px; overflow-x: auto; }
+.tbl-wrap { position: relative; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface); padding-top: 12px; overflow-x: auto; }
 .aid { border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface); }
 .aid-head { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .aid-body { padding: 12px 16px; display: grid; gap: 8px; font-size: var(--t-sm); }
@@ -914,7 +914,8 @@ main:focus { outline: none; }
   .stepper button { width: 44px; height: 44px; }
   .input, .select { height: 48px; font-size: 16px; }
   .textarea { font-size: 16px; }
-  .input-time { width: auto; flex: 1; font-size: 16px; }
+  .input-time { width: auto; flex: 1 0 116px; min-width: 116px; padding: 0 8px; font-family: var(--font-ui); font-size: 16px; }
+  .row.wrap > .input[type="date"] { flex: 1 0 100%; }
   .daypick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
   .daypick button { width: auto; }
   .commit-row { grid-template-columns: 34px minmax(0, 1fr) 44px; }
@@ -927,6 +928,34 @@ main:focus { outline: none; }
   .af-grid { grid-template-columns: 40px repeat(3, minmax(0, 1fr)); }
   .af-day-0, .af-day-4 { display: none; }
   .plan-day .bars { height: 72px; }
+}
+
+/* Phones: show the whole title, and give module tables and task due dates room */
+.only-phone { display: none; }
+@media (max-width: 720px) {
+  .only-phone { display: inline; }
+  .truncate, .task-title { white-space: normal; overflow-wrap: anywhere; }
+  .menu button, .subtask { min-height: 44px; }
+  .link-btn.small { min-height: 44px; }
+  .toast { flex-wrap: wrap; }
+  .toast .grow { flex: 1 1 60%; }
+  .toast .btn-secondary { order: 1; margin-left: 28px; }
+  .mod-head { grid-template-columns: auto minmax(0, 1fr); }
+  .mod-head .page-actions { grid-column: 1 / -1; }
+  .tbl-classes, .tbl-classes tbody, .tbl-assess, .tbl-assess tbody { display: block; }
+  .tbl-classes thead, .tbl-assess thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tbl-wrap:has(.tbl-classes, .tbl-assess) { padding-top: 0; }
+  .tbl-classes tr, .tbl-assess tr { display: grid; gap: 4px 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .tbl-classes tr:first-child, .tbl-assess tr:first-child { border-top: 0; }
+  .tbl-classes td, .tbl-assess td { display: block; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .tbl-classes tr { grid-template-columns: auto auto minmax(0, 1fr); justify-content: start; }
+  .tbl-classes td:first-child { grid-column: 1 / -1; font-weight: 580; }
+  .tbl-classes td:last-child { grid-column: 1 / -1; }
+  .tbl-assess tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .tbl-assess td:first-child { grid-column: 1 / -1; }
+  .tbl-assess td:nth-child(3) { display: flex; align-items: center; gap: 8px; grid-column: 1; grid-row: 3; }
+  .tbl-assess td:nth-child(3)::before { content: "Weight %"; color: var(--text-3); }
+  .tbl-assess td:nth-child(4) { grid-column: 2; grid-row: 2 / 4; }
 }
 
 /* Phone tap targets for the remaining compact controls */

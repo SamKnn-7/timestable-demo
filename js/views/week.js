@@ -189,7 +189,7 @@
         </div>
         ${!narrow && html`<${TS.Seg} label="View" value=${view} onChange=${setView} options=${[{ value: 'week', label: 'Week' }, { value: 'day', label: 'Day' }]} />`}
         <div className="cal-legend" style=${{ marginLeft: 'auto' }}>
-          <span><span className="sw fixed"></span>Fixed</span><span><span className="sw study"></span>Study (drag to move)</span><span><span className="sw personal"></span>Personal</span><span><span className="sw buffer"></span>Flex</span>
+          <span><span className="sw fixed"></span>Fixed</span><span><span className="sw study"></span>${narrow ? 'Study' : 'Study (drag to move)'}</span><span><span className="sw personal"></span>Personal</span><span><span className="sw buffer"></span>Flex</span>
         </div>
       </div>
       <${Filters} st=${st} />

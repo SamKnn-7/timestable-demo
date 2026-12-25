@@ -66,6 +66,14 @@
       TS.downloadText(file, 'application/json');
       TS.toast('Your data is in ' + file.filename + '.', { tone: 'ok' });
     };
+    const signedIn = TS.useAccount();
+    const account = signedIn && signedIn.user;
+    const deleteAll = async () => {
+      if (account) {
+        try { await TS.account.deleteAccount(); } catch (e) { TS.toast('Nothing was deleted. ' + e.message, { tone: 'danger', duration: 8000 }); return; }
+      } else A.resetAll();
+      TS.toast(account ? 'Your account and everything in it was deleted.' : 'Everything was deleted from this browser.');
+    };
     const n = st.notifications;
     return html`<div className="page">
       <header className="page-head"><div><h1 className="h1">Preferences</h1></div></header>
@@ -74,6 +82,7 @@
           <div className="field"><label className="field-label" htmlFor="pf-name">Name</label><input id="pf-name" className="input" style=${{ maxWidth: '320px' }} value=${st.profile ? st.profile.name : ''} onChange=${(e) => A.updateProfile({ name: e.target.value })} /></div>
           <dl className="kv"><dt>University</dt><dd>${st.profile && st.profile.universityName}</dd><dt>Course</dt><dd>${st.profile && st.profile.programmeName}, Year ${st.profile && st.profile.year}</dd><dt>Time zone</dt><dd className="mono small">${Intl.DateTimeFormat().resolvedOptions().timeZone}</dd></dl>
         <//>
+        ${TS.account && html`<${Section} title="Account" desc="Optional. Saves your plan so you can open it on another device."><${TS.AccountPanel} /><//>`}
         <${Section} title="Appearance">
           <div className="pref-row"><span>Theme</span><${TS.Seg} label="Theme" value=${st.ui.theme} onChange=${(v) => A.setTheme(v)} options=${[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} /></div>
         <//>
@@ -95,16 +104,16 @@
           </div>
           ${st.exceptions.length > 0 && html`<div className="stack-sm"><span className="small" style=${{ fontWeight: 600 }}>One-off changes</span>${st.exceptions.map((e) => html`<div key=${e.key} className="row-between small"><span>${e.type === 'cancel' ? 'Cancelled' : 'Moved'}: <span className="mono">${e.key.split('@')[0].replace(/^c\d+-/, '').toUpperCase()}</span> on ${e.key.split('@')[1]}${e.type === 'move' ? ' → ' + T.fmtDate(e.start) + ' ' + T.fmtRange(e.start, e.end) : ''}</span><button className="btn btn-ghost btn-sm" onClick=${() => A.restoreOccurrence(e.key)}>Undo</button></div>`)}</div>`}
         <//>
-        <${Section} title="Your data" desc="Stored only in this browser (local storage). Clearing site data removes it.">
+        <${Section} title="Your data" desc=${account ? 'Stored in this browser and in your account.' : 'Stored only in this browser (local storage). Clearing site data removes it.'}>
           <div className="row wrap"><button className="btn btn-primary btn-sm" onClick=${download}><${Icon} name="FileText" />Export my data</button><button className="btn btn-secondary btn-sm" onClick=${() => setShowData(!showData)}>${showData ? 'Hide' : 'Show'} my data as JSON</button>${showData && html`<button className="btn btn-secondary btn-sm" onClick=${copy}><${Icon} name="Copy" />Copy</button>`}</div>
           ${showData && html`<pre id="data-box" className="codebox">${json}</pre>`}
         <//>
         <${Section} title="Test results" desc="For students testing the app. Counted on this device and never sent by itself.">
           <div><button className="btn btn-secondary btn-sm" onClick=${() => TS.openOverlay('shareResults')}><${Icon} name="FileText" />Share my test results</button></div>
         <//>
-        <${Section} title="Delete everything" desc="Removes your timetable, tasks, check-ins and preferences from this browser.">
+        <${Section} title="Delete everything" desc=${account ? 'Deletes your account and everything in it, and clears this browser. Your other devices stop being updated.' : 'Removes your timetable, tasks, check-ins and preferences from this browser.'}>
           <div className="field" style=${{ maxWidth: '360px' }}><label className="field-label" htmlFor="del-confirm">Type DELETE to confirm</label><input id="del-confirm" className="input mono" value=${confirmDel} onChange=${(e) => setConfirmDel(e.target.value)} /></div>
-          <div><button className="btn btn-danger btn-sm" disabled=${confirmDel !== 'DELETE'} onClick=${() => { A.resetAll(); TS.toast('Everything was deleted from this browser.'); }}><${Icon} name="Trash2" />Delete my data</button></div>
+          <div><button className="btn btn-danger btn-sm" disabled=${confirmDel !== 'DELETE'} onClick=${deleteAll}><${Icon} name="Trash2" />${account ? 'Delete my account and data' : 'Delete my data'}</button></div>
         <//>
       </div>
     </div>`;

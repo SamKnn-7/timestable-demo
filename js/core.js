@@ -21,6 +21,12 @@
   };
   TS.priceLabel = () => (TS.pricing.price || '€?') + ' a ' + TS.pricing.per;
 
+  /* ---------- Accounts ----------
+     null = off: nobody sees a sign-in and nothing leaves the browser.
+     On = { url: 'https://<project>.supabase.co', key: 'sb_publishable_…', test: true }. The publishable key is
+     meant to be public. A secret key (sb_secret_…) must never be put here. */
+  TS.cloud = null;
+
   /* ---------- Rendering ---------- */
   const R = window.React;
   TS.h = R.createElement;

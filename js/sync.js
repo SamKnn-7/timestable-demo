@@ -1,7 +1,7 @@
 /* Keeps a signed-in student's plan in step with their account.
    The browser copy stays the working copy, so the app works the same signed out, offline or signed in.
    Screens and the scheduler don't know this exists: it only watches the store and replaces it.
-   Not loaded by index.html yet. It needs a sign-in and a server first.
+   Started by js/account.js once a student is signed in.
 
    `api` is the server:
      load()               -> { data, revision } or null when the account has no plan
@@ -135,25 +135,24 @@
         show('saving');
         await push();
       },
-      /** Sign out. Resolves true when the account has everything, so it's safe to clear this browser.
-          With save: false it stops at once and forgets the account: it was deleted, or signed out in another tab. */
-      async stop({ save = true } = {}) {
-        if (!save) {
-          run++; userId = null; clearTimeout(timer);
-          if (unsubscribe) unsubscribe();
-          unsubscribe = null;
-          storage.remove(KEY);
-          show('off');
-          return false;
-        }
+      /** Save anything outstanding. Resolves true when the account has everything, so it's safe to clear this browser. */
+      async settle() {
         if (busy) await busy;
         if (userId && note.dirty && view.status !== 'ask') await push();
-        const safe = !!userId && !note.dirty && view.status !== 'ask';
+        return !!userId && !note.dirty && view.status !== 'ask';
+      },
+      /** Stop, but remember which account this browser's copy belongs to and whether it has unsaved changes. */
+      pause() {
         run++; userId = null; clearTimeout(timer);
         if (unsubscribe) unsubscribe();
         unsubscribe = null;
-        if (safe) storage.remove(KEY);
         show('off');
+      },
+      /** Save, then stop. With save: false it stops at once and forgets the account: it was deleted, or signed out in another tab. */
+      async stop({ save = true } = {}) {
+        const safe = save ? await sync.settle() : false;
+        sync.pause();
+        if (safe || !save) storage.remove(KEY);
         return safe;
       },
     };

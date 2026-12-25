@@ -61,10 +61,11 @@
           <div className="row wrap" style=${{ gap: '12px' }}>
             <button className="btn btn-primary btn-lg" onClick=${() => A.setupGo('uni')} data-autofocus>Set up my semester <${Icon} name="ArrowRight" /></button>
             <span className="small faint">About 3 minutes</span>
+            ${TS.account && html`<button className="btn btn-ghost" onClick=${() => TS.openOverlay('signIn')}>I already have an account</button>`}
           </div>
           <p className="welcome-fact">Includes DCU’s published 2026/27 ECE2 ${ece2.label} timetable: ${ece2.modules} modules and ${ece2.classes} classes.</p>
         </div>
-        <div className="welcome-foot"><span>The Loop connection is simulated. Your data stays in this browser.</span></div>
+        <div className="welcome-foot"><span>The Loop connection is simulated. Your data stays in this browser${TS.account ? ' unless you sign in' : ''}.</span></div>
       </div>
       <div className="welcome-art"><${HeroFrame} /></div>
     </main>`;

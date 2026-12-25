@@ -83,7 +83,7 @@
       }
       view = html`<${Shell} route=${route}>${page}<//>`;
     }
-    return html`<${TS.Fragment}><button className="skip-link" onClick=${() => { const m = document.querySelector('main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus(); } }}>Skip to content</button>${view}<${TS.OverlayHost} /><${TS.Toasts} /><//>`;
+    return html`<${TS.Fragment}><button className="skip-link" onClick=${() => { const m = document.querySelector('main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus(); } }}>Skip to content</button>${view}<${TS.OverlayHost} />${TS.account && html`<${TS.AccountQuestion} />`}<${TS.Toasts} /><//>`;
   }
 
   /* Error boundary so one broken view never blanks the app. */

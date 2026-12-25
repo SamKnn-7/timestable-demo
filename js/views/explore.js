@@ -31,8 +31,6 @@
 
   const avg = (list, k) => (list.length ? TS.sum(list, (x) => x.ratings[k]) / list.length : 0);
 
-  function Dots({ v }) { return html`<span className="dots" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => html`<i key=${i} className=${i <= Math.round(v) ? 'on' : ''}></i>`)}</span>`; }
-
   function moderate(text) {
     const issues = [];
     if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(text)) issues.push('Remove email addresses.');
@@ -56,10 +54,10 @@
       TS.toast('Review sent for moderation. It appears publicly once approved.', { tone: 'ok' });
       onDone();
     };
-    return html`<section className="panel panel-pad stack" aria-label="Write a review">
-      <div className="row-between"><h3 className="h3">Review ${mod.code}</h3><span className="badge badge-ok"><${Icon} name="BadgeCheck" size=${12} />Verified enrolment</span></div>
-      <p className="xs faint">Verified because ${mod.code} is in your imported timetable. Reviews are anonymous to other students and checked by a moderator before they appear.</p>
-      <div className="stack-sm">${CATS.map(([k, l]) => html`<div key=${k} className="row-between wrap"><span className="small">${l}</span>
+    return html`<section className="review-form" aria-label="Write a review">
+      <div className="row-between"><h3 className="h3">Review ${mod.code}</h3><span className="badge badge-ok">Verified enrolment</span></div>
+      <p className="small muted">Verified because ${mod.code} is in your imported timetable. Reviews are anonymous to other students and checked by a moderator before they appear.</p>
+      <div>${CATS.map(([k, l]) => html`<div key=${k} className="rate-row"><span className="small">${l}</span>
         <div className="rate-input" role="group" aria-label=${l}>${[1, 2, 3, 4, 5].map((n) => html`<button key=${n} type="button" aria-pressed=${ratings[k] === n} onClick=${() => setRatings({ ...ratings, [k]: n })}>${n}</button>`)}</div></div>`)}</div>
       <div className="field"><span className="field-label">Tags <span className="faint" style=${{ fontWeight: 400 }}>(up to 3)</span></span>
         <div className="chip-row">${TAGS.map((t) => html`<button key=${t} type="button" className="chip" aria-pressed=${tags.includes(t)} onClick=${() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : tags.length < 3 ? [...tags, t] : tags)}>${t}</button>`)}</div></div>
@@ -99,38 +97,37 @@
         <div><h1 className="h1">${official ? 'Module reviews' : 'Module reviews for next year'}</h1></div>
         ${!official && html`<${TS.DemoFlag}>Sample reviews<//>`}
       </header>
-      ${!official && html`<div className="notice" style=${{ marginBottom: '20px' }}><${Icon} name="Info" /><div>The reviews here are sample content written for this demo. In the product they come from students, are checked by moderators, and describe <strong>past years</strong>: lecturers, content and assessment change, so check the current module descriptor too.</div></div>`}
+      ${!official && html`<p className="explore-note small muted">The reviews here are sample content written for this demo. In the product they come from students, are checked by moderators, and describe <strong>past years</strong>: lecturers, content and assessment change, so check the current module descriptor too.</p>`}
       <div className="explore">
         <aside className="stack-sm">
           ${!official && html`<${TS.Seg} block label="Which modules" value=${filter} onChange=${setFilter} options=${[{ value: 'next', label: 'Next year' }, { value: 'mine', label: 'My modules' }, { value: 'all', label: 'All' }]} />`}
           <input className="input" type="search" aria-label="Search modules" placeholder="Search by code or name" value=${q} onChange=${(e) => setQ(e.target.value)} />
           <div className="mod-list">
             ${list.map((c) => { const rv = reviewsFor(c.code); return html`<button key=${c.code} type="button" aria-current=${mod && mod.code === c.code} onClick=${() => { setSel(c.code); setWriting(false); }}>
-              <span className="row" style=${{ gap: '8px', minWidth: 0 }}><${TS.Pip} hue=${c.hue} /><span className="mono small" style=${{ fontWeight: 600 }}>${c.code}</span><span className="truncate small">${c.name}</span></span>
-              <span className="xs faint mono">${rv.length ? avg(rv, 'overall').toFixed(1) : '—'}</span>
-              <span className="xs faint" style=${{ gridColumn: '1 / -1' }}>${c.ects} ECTS · Year ${c.year}${c.option ? ' · Option' : ''} · ${TS.plural(rv.length, 'review')}</span>
+              <span className="mod-list-name">${c.name}</span>
+              <span className="mod-list-score">${rv.length ? avg(rv, 'overall').toFixed(1) : ''}</span>
+              <span className="mod-list-sub"><${TS.Pip} hue=${c.hue} /><span>${c.code} · ${c.ects} ECTS · Year ${c.year}${c.option ? ' · Option' : ''} · ${TS.plural(rv.length, 'review')}</span></span>
             </button>`; })}
-            ${list.length === 0 && html`<p className="small muted" style=${{ padding: '8px' }}>No modules match.</p>`}
+            ${list.length === 0 && html`<p className="small muted">No modules match.</p>`}
           </div>
         </aside>
-        ${mod && html`<section className="stack" style=${{ minWidth: 0 }}>
-          <div className="row-between wrap"><div><div className="row" style=${{ gap: '10px' }}><${TS.Pip} hue=${mod.hue} lg /><span className="mono" style=${{ fontWeight: 600 }}>${mod.code}</span><h2 className="h2">${mod.name}</h2></div>
-            <p className="small muted" style=${{ marginTop: '4px' }}>${mod.ects} ECTS · Year ${mod.year}${mod.option ? ' option' : ''} · ${TS.plural(reviews.length, 'review')}, ${reviews.filter((x) => x.verified).length} verified</p></div>
-            ${mine.has(mod.code) && !writing && html`<button className="btn btn-secondary btn-sm" onClick=${() => setWriting(true)}><${Icon} name="Pencil" />Write a review</button>`}</div>
+        ${mod && html`<section className="explore-detail">
+          <div className="explore-head"><div><h2 className="h2">${mod.name}</h2>
+            <p className="mod-list-sub"><${TS.Pip} hue=${mod.hue} /><span>${mod.code} · ${mod.ects} ECTS · Year ${mod.year}${mod.option ? ' option' : ''} · ${TS.plural(reviews.length, 'review')}, ${reviews.filter((x) => x.verified).length} verified</span></p></div>
+            ${mine.has(mod.code) && !writing && html`<button className="btn btn-secondary btn-sm" onClick=${() => setWriting(true)}>Write a review</button>`}</div>
           ${writing && html`<${WriteReview} mod=${mod} onDone=${() => setWriting(false)} />`}
-          ${reviews.length > 0 ? html`<div className="panel panel-pad stack">
-            <div className="ratings">${CATS.map(([k, l]) => { const v = avg(reviews, k); return html`<div key=${k} className="rating"><div className="rating-top"><span>${l}</span><b>${v.toFixed(1)}</b></div><${TS.Meter} value=${v / 5} thin label=${l} /></div>`; })}</div>
-            ${tagCount.size > 0 && html`<div className="chip-row">${[...tagCount.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => html`<span key=${t} className="badge badge-outline">${t} · ${n}</span>`)}</div>`}
+          ${reviews.length > 0 ? html`<div className="stack">
+            <div className="ratings">${CATS.map(([k, l]) => { const v = avg(reviews, k); return html`<div key=${k} className="rating"><span>${l}</span><${TS.Meter} value=${v / 5} thin label=${l} /><b>${v.toFixed(1)}</b></div>`; })}</div>
+            ${tagCount.size > 0 && html`<p className="small muted">Students mention: ${[...tagCount.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => t.toLowerCase() + ' (' + n + ')').join(', ')}</p>`}
           </div>` : html`<${TS.Empty} icon="MessageSquare" title="No reviews yet">${mine.has(mod.code) ? 'You’re enrolled, so you could write the first one.' : 'Nobody has reviewed this module yet.'}<//>`}
-          ${myReviews.map((x) => html`<div key=${x.id} className="review"><div className="row" style=${{ gap: '8px' }}><span className="badge badge-warn">Pending moderation</span><span className="xs faint">Your review · only you can see it</span></div><p className="review-body">${x.text}</p></div>`)}
-          ${reviews.length > 0 && html`<div><div className="row-between"><h3 className="h3">Reviews</h3><${TS.Seg} label="Sort" value=${sort} onChange=${setSort} options=${[{ value: 'helpful', label: 'Most helpful' }, { value: 'recent', label: 'Most recent' }]} /></div>
+          ${myReviews.map((x) => html`<div key=${x.id} className="review"><div className="row" style=${{ gap: '8px' }}><span className="badge badge-warn">Pending moderation</span><span className="small muted">Your review · only you can see it</span></div><p className="review-body">${x.text}</p></div>`)}
+          ${reviews.length > 0 && html`<div><div className="review-top"><h3 className="h3">Reviews</h3><${TS.Seg} label="Sort" value=${sort} onChange=${setSort} options=${[{ value: 'helpful', label: 'Most helpful' }, { value: 'recent', label: 'Most recent' }]} /></div>
             ${reviews.map((x) => html`<article key=${x.id} className="review">
-              <div className="row wrap" style=${{ gap: '10px' }}><span className="xs faint mono">${x.year}</span>${x.verified ? html`<span className="badge badge-ok"><${Icon} name="BadgeCheck" size=${11} />Verified enrolment</span>` : html`<span className="badge badge-outline">Unverified</span>`}
-                <span className="row xs faint" style=${{ gap: '6px' }}>Overall <${Dots} v=${x.ratings.overall} /></span><span className="row xs faint" style=${{ gap: '6px' }}>Workload <${Dots} v=${x.ratings.workload} /></span></div>
+              <p className="review-meta"><b>Overall ${x.ratings.overall}/5</b> · Workload ${x.ratings.workload}/5 · ${x.year} · ${x.verified ? 'Verified enrolment' : 'Unverified'}</p>
               <p className="review-body">${x.text}</p>
-              <div className="review-foot">${x.tags.map((t) => html`<span key=${t} className="badge">${t}</span>`)}<span>${x.helpful} found this helpful</span>
+              <div className="review-foot"><span>${x.tags.join(', ')} · ${x.helpful} found this helpful</span>
                 ${reporting === x.id ? html`<span className="row wrap" style=${{ gap: '6px' }}>${['Personal attack', 'Private information', 'Not about the module', 'Spam'].map((reason) => html`<button key=${reason} className="btn btn-secondary btn-sm" onClick=${() => { A.reportReview(x.id); setReporting(null); TS.toast('Reported as “' + reason + '”. It’s hidden for you while a moderator looks at it.', { tone: 'ok' }); }}>${reason}</button>`)}<button className="btn btn-ghost btn-sm" onClick=${() => setReporting(null)}>Cancel</button></span>`
-                  : html`<button className="link-btn xs" style=${{ color: 'var(--text-3)' }} onClick=${() => setReporting(x.id)}><${Icon} name="Flag" size=${11} /> Report</button>`}
+                  : html`<button className="review-report" onClick=${() => setReporting(x.id)}>Report</button>`}
               </div>
             </article>`)}
           </div>`}
